@@ -1,0 +1,398 @@
+#!/usr/bin/env python3
+"""Bangun aset template Kroma dari folder assets/.
+
+Folder menentukan kompatibilitas:
+  assets/solo/      -> solo saja
+  assets/duo/       -> duo saja
+  assets/solo-duo/  -> solo dan duo
+
+Metadata (slug, nama, slot, maskMode) dibaca dari scripts/templates.config.json.
+maskMode:
+  placeholder -> ekstrak mask tiap slot dari area placeholder abu-abu (RGB 205)
+  slot        -> rasterisasi rounded rect dari geometri slot di config
+  (kosong)    -> template lama tetap memakai clip rect + rotasi di compose
+Butuh Pillow dan numpy (python3 -m pip install pillow numpy).
+"""
+from __future__ import annotations
+
+import json
+import math
+from collections import deque
+from pathlib import Path
+
+import numpy as np
+from PIL import Image, ImageChops, ImageDraw
+
+ROOT = Path(__file__).resolve().parent.parent
+CONFIG_FILE = ROOT / "scripts" / "templates.config.json"
+PUBLIC_DIR = ROOT / "public" / "templates"
+ASSET_DIRS = ("solo", "duo", "solo-duo")
+IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".webp"}
+PLACEHOLDER_RGB = 205
+PLACEHOLDER_TOLERANCE = 8
+MIN_PLACEHOLDER_AREA = 20000
+MASK_DILATE_PX = 1
+
+PALETTES = {
+    "single": ("#F0F0F1", "#DADADC", "#C4C4C8"),
+    "a": ("#E8F0FF", "#A6C4FC", "#6696F5"),
+    "b": ("#F0F0F1", "#DADADC", "#C4C4C8"),
+}
+
+
+def hex_rgb(value: str) -> tuple[int, int, int]:
+    value = value.lstrip("#")
+    return tuple(int(value[i : i + 2], 16) for i in (0, 2, 4))
+
+
+def rgb_tuple(value: str) -> tuple[int, int, int]:
+    return hex_rgb(value)
+
+
+def rotated_corners(cx: float, cy: float, w: float, h: float, angle: float) -> list[tuple[float, float]]:
+    rad = math.radians(angle)
+    ca, sa = math.cos(rad), math.sin(rad)
+    points = []
+    for dx, dy in ((-w / 2, -h / 2), (w / 2, -h / 2), (w / 2, h / 2), (-w / 2, h / 2)):
+        points.append((cx + dx * ca - dy * sa, cy + dx * sa + dy * ca))
+    return points
+
+
+def clean_source(image: Image.Image, template: dict) -> Image.Image:
+    clean = template.get("clean") or []
+    if not clean:
+        return image
+    result = image.copy()
+    draw = ImageDraw.Draw(result)
+    native_w = template["native"]["width"]
+    native_h = template["native"]["height"]
+    sx = result.width / native_w
+    sy = result.height / native_h
+    for item in clean:
+        cx = item["cx"] * sx
+        cy = item["cy"] * sy
+        w = item["w"] * sx
+        h = item["h"] * sy
+        angle = item.get("angle", 0)
+        draw.polygon(rotated_corners(cx, cy, w, h, angle), fill=rgb_tuple(item["fill"]))
+    return result
+
+
+def grey_components(rgb: np.ndarray) -> list[np.ndarray]:
+    """Cari komponen terhubung area placeholder abu-abu seragam (RGB 205)."""
+    mask = np.abs(rgb.astype(np.int16) - PLACEHOLDER_RGB).max(axis=2) <= PLACEHOLDER_TOLERANCE
+    height, width = mask.shape
+    seen = np.zeros_like(mask, dtype=bool)
+    components: list[np.ndarray] = []
+    for y in range(height):
+        for x in np.flatnonzero(mask[y] & ~seen[y]):
+            x = int(x)
+            if seen[y, x]:
+                continue
+            stack = [(y, x)]
+            seen[y, x] = True
+            points: list[tuple[int, int]] = []
+            while stack:
+                cy, cx = stack.pop()
+                points.append((cx, cy))
+                if cy > 0 and mask[cy - 1, cx] and not seen[cy - 1, cx]:
+                    seen[cy - 1, cx] = True
+                    stack.append((cy - 1, cx))
+                if cy + 1 < height and mask[cy + 1, cx] and not seen[cy + 1, cx]:
+                    seen[cy + 1, cx] = True
+                    stack.append((cy + 1, cx))
+                if cx > 0 and mask[cy, cx - 1] and not seen[cy, cx - 1]:
+                    seen[cy, cx - 1] = True
+                    stack.append((cy, cx - 1))
+                if cx + 1 < width and mask[cy, cx + 1] and not seen[cy, cx + 1]:
+                    seen[cy, cx + 1] = True
+                    stack.append((cy, cx + 1))
+            if len(points) >= MIN_PLACEHOLDER_AREA:
+                components.append(np.array(points, dtype=np.int32))
+    return components
+
+
+def fill_holes_and_dilate(comp: np.ndarray, img_w: int, img_h: int, dilate: int) -> np.ndarray:
+    x0, y0 = int(comp[:, 0].min()), int(comp[:, 1].min())
+    x1, y1 = int(comp[:, 0].max()), int(comp[:, 1].max())
+    left = max(0, x0 - dilate)
+    top = max(0, y0 - dilate)
+    right = min(img_w - 1, x1 + dilate)
+    bottom = min(img_h - 1, y1 + dilate)
+    sub = np.zeros((bottom - top + 1, right - left + 1), dtype=bool)
+    sub[comp[:, 1] - top, comp[:, 0] - left] = True
+
+    height, width = sub.shape
+    outside = np.zeros_like(sub)
+    queue: deque[tuple[int, int]] = deque()
+    for x in range(width):
+        for y in (0, height - 1):
+            if not sub[y, x] and not outside[y, x]:
+                outside[y, x] = True
+                queue.append((y, x))
+    for y in range(height):
+        for x in (0, width - 1):
+            if not sub[y, x] and not outside[y, x]:
+                outside[y, x] = True
+                queue.append((y, x))
+    while queue:
+        cy, cx = queue.popleft()
+        if cy > 0 and not sub[cy - 1, cx] and not outside[cy - 1, cx]:
+            outside[cy - 1, cx] = True
+            queue.append((cy - 1, cx))
+        if cy + 1 < height and not sub[cy + 1, cx] and not outside[cy + 1, cx]:
+            outside[cy + 1, cx] = True
+            queue.append((cy + 1, cx))
+        if cx > 0 and not sub[cy, cx - 1] and not outside[cy, cx - 1]:
+            outside[cy, cx - 1] = True
+            queue.append((cy, cx - 1))
+        if cx + 1 < width and not sub[cy, cx + 1] and not outside[cy, cx + 1]:
+            outside[cy, cx + 1] = True
+            queue.append((cy, cx + 1))
+
+    filled = ~outside
+    for _ in range(dilate):
+        grown = filled.copy()
+        grown[1:, :] |= filled[:-1, :]
+        grown[:-1, :] |= filled[1:, :]
+        grown[:, 1:] |= filled[:, :-1]
+        grown[:, :-1] |= filled[:, 1:]
+        filled = grown
+    return filled
+
+
+def build_placeholder_masks(native: Image.Image, template: dict) -> dict[str, Image.Image] | None:
+    slots = template.get("slots") or []
+    components = grey_components(np.asarray(native))
+    if len(components) != len(slots):
+        print(
+            f"WARN {template['slug']}: maskMode=placeholder tetapi komponen abu-abu {len(components)} != slot {len(slots)}"
+        )
+        return None
+    sx = template["canvas"]["width"] / native.width
+    sy = template["canvas"]["height"] / native.height
+    used: set[int] = set()
+    masks: dict[str, Image.Image] = {}
+    for slot in slots:
+        cx = (float(slot["x"]) + float(slot["w"]) / 2) / sx
+        cy = (float(slot["y"]) + float(slot["h"]) / 2) / sy
+        candidates = [index for index in range(len(components)) if index not in used]
+        best = min(
+            candidates,
+            key=lambda index: (float(components[index][:, 0].mean()) - cx) ** 2
+            + (float(components[index][:, 1].mean()) - cy) ** 2,
+        )
+        used.add(best)
+        filled = fill_holes_and_dilate(components[best], native.width, native.height, MASK_DILATE_PX)
+        width = max(1, int(round(float(slot["w"]))))
+        height = max(1, int(round(float(slot["h"]))))
+        mask = Image.fromarray((filled * 255).astype(np.uint8), mode="L")
+        masks[slot["id"]] = mask.resize((width, height), Image.Resampling.LANCZOS)
+    return masks
+
+
+def build_slot_masks(template: dict) -> dict[str, Image.Image]:
+    masks: dict[str, Image.Image] = {}
+    for slot in template.get("slots") or []:
+        width = max(1, int(round(float(slot["w"]))))
+        height = max(1, int(round(float(slot["h"]))))
+        radius = max(0, int(round(float(slot.get("radius", 0) or 0))))
+        supersample = 3
+        big = Image.new("L", (width * supersample, height * supersample), 0)
+        draw = ImageDraw.Draw(big)
+        if radius > 0:
+            max_radius = min(width * supersample, height * supersample) // 2
+            draw.rounded_rectangle(
+                (0, 0, width * supersample - 1, height * supersample - 1),
+                radius=min(radius * supersample, max_radius),
+                fill=255,
+            )
+        else:
+            draw.rectangle((0, 0, width * supersample - 1, height * supersample - 1), fill=255)
+        masks[slot["id"]] = big.resize((width, height), Image.Resampling.LANCZOS)
+    return masks
+
+
+def write_mask_png(mask: Image.Image, target: Path) -> None:
+    canvas = Image.new("RGBA", mask.size, (255, 255, 255, 0))
+    canvas.putalpha(mask)
+    canvas.save(target, optimize=True)
+
+
+def make_placeholder(w: int, h: int, palette: tuple[str, str, str], radius: int) -> Image.Image:
+    layer = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(layer)
+    bg, shoulders, head = palette
+    draw.rectangle((0, 0, w, h), fill=rgb_tuple(bg))
+    body_rx = w * 0.33
+    body_ry = h * 0.32
+    body_cy = h * 1.0
+    draw.ellipse(
+        (w / 2 - body_rx, body_cy - body_ry, w / 2 + body_rx, body_cy + body_ry),
+        fill=rgb_tuple(shoulders),
+    )
+    head_r = min(w, h) * 0.15
+    head_cy = h * 0.40
+    draw.ellipse(
+        (w / 2 - head_r, head_cy - head_r, w / 2 + head_r, head_cy + head_r),
+        fill=rgb_tuple(head),
+    )
+    if radius > 0:
+        mask = Image.new("L", (w, h), 0)
+        mask_draw = ImageDraw.Draw(mask)
+        r = max(0, min(radius, w // 2, h // 2))
+        mask_draw.rounded_rectangle((0, 0, w - 1, h - 1), radius=r, fill=255)
+        layer.putalpha(mask)
+    return layer
+
+
+def build_thumbnail(
+    background: Image.Image,
+    template: dict,
+    compatibility: str,
+    masks: dict[str, Image.Image] | None = None,
+) -> Image.Image:
+    thumb = background.convert("RGBA")
+    radius = int(template.get("radius", 0))
+    masks = masks or {}
+    for slot in template.get("slots") or []:
+        w = int(round(slot["w"]))
+        h = int(round(slot["h"]))
+        if w <= 0 or h <= 0:
+            continue
+        if compatibility != "solo" and slot.get("owner") in ("a", "b"):
+            variant = slot.get("owner")
+        else:
+            variant = "single"
+        palette = PALETTES.get(variant or "single", PALETTES["single"])
+        mask = masks.get(slot["id"])
+        if mask is not None:
+            layer = make_placeholder(w, h, palette, 0)
+            layer.putalpha(ImageChops.multiply(layer.getchannel("A"), mask))
+            thumb.alpha_composite(layer, (round(slot["x"]), round(slot["y"])))
+            continue
+        layer = make_placeholder(w, h, palette, radius)
+        angle = float(slot.get("rotation", 0) or 0)
+        if abs(angle) > 0.001:
+            layer = layer.rotate(-angle, resample=Image.Resampling.BICUBIC, expand=True)
+        cx = slot["x"] + slot["w"] / 2
+        cy = slot["y"] + slot["h"] / 2
+        left = round(cx - layer.width / 2)
+        top = round(cy - layer.height / 2)
+        thumb.alpha_composite(layer, (left, top))
+    return thumb.convert("RGB")
+
+
+def collect_assets(config: dict) -> list[dict]:
+    by_source = {t["source"]: t for t in config.get("templates", [])}
+    entries: list[dict] = []
+    for folder in ASSET_DIRS:
+        directory = ROOT / "assets" / folder
+        if not directory.is_dir():
+            continue
+        for path in sorted(p for p in directory.iterdir() if p.is_file() and p.suffix.lower() in IMAGE_EXTENSIONS):
+            source = path.relative_to(ROOT).as_posix()
+            configured = by_source.get(source)
+            if configured:
+                entry = dict(configured)
+                entry["_folder"] = folder
+            else:
+                stem = path.stem.replace("template_", "template-")
+                slug = stem.lower().replace("_", "-")
+                with Image.open(path) as image:
+                    width, height = image.size
+                canvas_w = 1080
+                canvas_h = round(canvas_w * height / width)
+                entry = {
+                    "slug": slug,
+                    "name": stem.replace("-", " ").title(),
+                    "category": "Draft",
+                    "description": "",
+                    "radius": 2,
+                    "sortOrder": 999,
+                    "source": source,
+                    "native": {"width": width, "height": height},
+                    "canvas": {"width": canvas_w, "height": canvas_h},
+                    "slots": [],
+                    "_folder": folder,
+                }
+            entries.append(entry)
+    return entries
+
+
+def main() -> None:
+    config = json.loads(CONFIG_FILE.read_text(encoding="utf-8"))
+    PUBLIC_DIR.mkdir(parents=True, exist_ok=True)
+    entries = collect_assets(config)
+
+    for template in entries:
+        slug = template["slug"]
+        source_path = ROOT / template["source"]
+        native = Image.open(source_path).convert("RGB")
+        actual_w, actual_h = native.size
+        configured_native = (
+            template.get("native", {}).get("width"),
+            template.get("native", {}).get("height"),
+        )
+        if configured_native != (actual_w, actual_h):
+            print(f"WARN {slug}: native config {configured_native} != aktual {(actual_w, actual_h)}; pakai aktual")
+            template["native"] = {"width": actual_w, "height": actual_h}
+
+        out_dir = PUBLIC_DIR / slug
+        out_dir.mkdir(parents=True, exist_ok=True)
+        for stale in out_dir.glob("mask-*.png"):
+            stale.unlink()
+
+        slots = template.get("slots") or []
+        masks: dict[str, Image.Image] = {}
+        mask_mode = template.get("maskMode")
+        if slots and mask_mode == "placeholder":
+            extracted = build_placeholder_masks(native, template)
+            if extracted is not None:
+                masks = extracted
+        elif slots and mask_mode == "slot":
+            masks = build_slot_masks(template)
+        elif mask_mode:
+            print(f"WARN {slug}: maskMode tidak dikenal: {mask_mode}")
+
+        for slot in slots:
+            mask = masks.get(slot["id"])
+            if mask is not None:
+                write_mask_png(mask, out_dir / f"mask-{slot['id']}.png")
+
+        cleaned = clean_source(native, template)
+        canvas_w = template["canvas"]["width"]
+        canvas_h = template["canvas"]["height"]
+        background = cleaned.resize((canvas_w, canvas_h), Image.Resampling.LANCZOS)
+        thumbnail = build_thumbnail(background, template, template["_folder"], masks)
+        overlay = Image.new("RGBA", (1, 1), (0, 0, 0, 0))
+
+        background.save(out_dir / "background.jpg", quality=90, optimize=True, progressive=True)
+        thumbnail.save(out_dir / "thumbnail.jpg", quality=90, optimize=True, progressive=True)
+        overlay.save(out_dir / "overlay.png")
+
+        if not slots:
+            print(f"DRAFT {slug}: belum ada slot ({canvas_w}x{canvas_h})")
+            continue
+
+        for slot in slots:
+            angle = float(slot.get("rotation", 0) or 0)
+            cx = slot["x"] + slot["w"] / 2
+            cy = slot["y"] + slot["h"] / 2
+            for px, py in rotated_corners(cx, cy, slot["w"], slot["h"], angle):
+                if px < -1 or py < -1 or px > canvas_w + 1 or py > canvas_h + 1:
+                    print(f"WARN {slug}:{slot['id']} keluar kanvas ({px:.1f}, {py:.1f})")
+                    break
+        print(
+            f"OK {slug}: {canvas_w}x{canvas_h}, {len(slots)} slot"
+            f"{', ' + str(len(masks)) + ' mask' if masks else ''} [{template['_folder']}]"
+        )
+
+    configured_sources = {t["source"] for t in config.get("templates", [])}
+    scanned_sources = {t["source"] for t in entries}
+    for missing in sorted(configured_sources - scanned_sources):
+        print(f"WARN config source tidak ditemukan di folder assets: {missing}")
+
+
+if __name__ == "__main__":
+    main()

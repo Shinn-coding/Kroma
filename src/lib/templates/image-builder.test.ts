@@ -1,0 +1,85 @@
+import sharp from "sharp";
+import { describe, expect, it } from "vitest";
+import {
+  buildTemplateAssets,
+  detectPlaceholderComponents,
+  normalizeSourceImage,
+  type PlaceholderComponent,
+} from "@/lib/templates/image-builder";
+
+async function makePlaceholderSource(): Promise<Buffer> {
+  const width = 600;
+  const height = 900;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">
+    <rect width="${width}" height="${height}" fill="#222222"/>
+    <rect x="80" y="120" width="440" height="280" fill="rgb(205,205,205)"/>
+    <rect x="80" y="480" width="440" height="280" fill="rgb(205,205,205)"/>
+  </svg>`;
+  return sharp(Buffer.from(svg)).png().toBuffer();
+}
+
+describe("pipeline aset template (sharp)", () => {
+  it("mendeteksi placeholder abu-abu dan membangun aset + mask", async () => {
+    const source = await makePlaceholderSource();
+    const components: PlaceholderComponent[] = await detectPlaceholderComponents(source);
+    expect(components).toHaveLength(2);
+    expect(components[0].bbox.w).toBeGreaterThan(400);
+
+    const slots = components.map((component, index) => ({
+      id: `s${index + 1}`,
+      x: 100,
+      y: index === 0 ? 200 : 800,
+      w: 800,
+      h: 500,
+      moment: index,
+    }));
+
+    const assets = await buildTemplateAssets({
+      source,
+      nativeWidth: 600,
+      nativeHeight: 900,
+      canvasWidth: 1080,
+      canvasHeight: 1620,
+      radius: 2,
+      compatibility: "solo",
+      slots,
+      maskMode: "placeholder",
+    });
+
+    expect(assets.placeholderCount).toBe(2);
+    expect(Object.keys(assets.masks).sort()).toEqual(["s1", "s2"]);
+    const bgMeta = await sharp(assets.background).metadata();
+    expect(bgMeta.width).toBe(1080);
+    expect(bgMeta.height).toBe(1620);
+    const thumbMeta = await sharp(assets.thumbnail).metadata();
+    expect(thumbMeta.width).toBe(1080);
+    expect(thumbMeta.height).toBe(1620);
+    const maskMeta = await sharp(assets.masks.s1).metadata();
+    expect(maskMeta.width).toBe(800);
+    expect(maskMeta.height).toBe(500);
+    expect(maskMeta.channels).toBe(4);
+  });
+
+  it("menolak jumlah slot yang tidak cocok dengan placeholder", async () => {
+    const source = await makePlaceholderSource();
+    await expect(
+      buildTemplateAssets({
+        source,
+        nativeWidth: 600,
+        nativeHeight: 900,
+        canvasWidth: 1080,
+        canvasHeight: 1620,
+        radius: 2,
+        compatibility: "solo",
+        slots: [{ id: "s1", x: 100, y: 200, w: 800, h: 500, moment: 0 }],
+        maskMode: "placeholder",
+      }),
+    ).rejects.toThrow("Jumlah area placeholder abu-abu");
+  });
+
+  it("normalisasi sumber membatasi ukuran maksimal", async () => {
+    const source = await makePlaceholderSource();
+    const normalized = await normalizeSourceImage(source, "image/png", 300);
+    expect(Math.max(normalized.width, normalized.height)).toBeLessThanOrEqual(300);
+  });
+});
