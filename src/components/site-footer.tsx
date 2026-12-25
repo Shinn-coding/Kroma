@@ -29,6 +29,9 @@ export function SiteFooter() {
           <Link href="/#cara-kerja" className="rounded-base py-1 transition-colors duration-150 hover:text-neutral-900">
             Cara kerja
           </Link>
+          <Link href="/lisensi" className="rounded-base py-1 transition-colors duration-150 hover:text-neutral-900">
+            Lisensi
+          </Link>
         </div>
       </div>
       <div className="border-t border-neutral-200">
