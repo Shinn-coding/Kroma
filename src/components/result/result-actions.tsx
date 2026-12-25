@@ -30,7 +30,7 @@ export function ResultActions({ slug, templateSlug, downloadUrl, imageUrl, filen
       setError(null);
       window.setTimeout(() => setCopied(false), 2200);
     } else {
-      setError("Gagal menyalin otomatis. Pilih teks link lalu salin manual.");
+      setError("Gagal menyalin otomatis. Pilih teks link lalu salin manual");
     }
   };
 

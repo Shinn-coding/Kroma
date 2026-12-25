@@ -212,7 +212,7 @@ export function DuoRoom({ initialRoom }: { initialRoom: DuoRoomView }) {
   const handleGuestSubmit = async () => {
     if (guestSubmitting) return;
     if (guestSession.shots.some((shot) => !shot)) {
-      setGuestError("Lengkapi semua foto terlebih dahulu.");
+      setGuestError("Lengkapi semua foto terlebih dahulu");
       return;
     }
     setGuestSubmitting(true);
@@ -227,7 +227,7 @@ export function DuoRoom({ initialRoom }: { initialRoom: DuoRoomView }) {
       guestSession.resetAll();
     } catch (error) {
       setGuestError(
-        error instanceof ApiClientError ? error.message : "Gagal mengirim foto. Coba lagi sebentar lagi.",
+        error instanceof ApiClientError ? error.message : "Gagal mengirim foto. Coba lagi sebentar lagi",
       );
     } finally {
       setGuestSubmitting(false);
@@ -240,13 +240,13 @@ export function DuoRoom({ initialRoom }: { initialRoom: DuoRoomView }) {
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2200);
     } else {
-      setPollError("Gagal menyalin otomatis. Pilih teks link lalu salin manual.");
+      setPollError("Gagal menyalin otomatis. Pilih teks link lalu salin manual");
     }
   };
 
   const buildFinalFile = async () => {
     if (!room.guestShots || room.guestShots.length === 0) {
-      throw new Error("Foto peserta B belum tersedia.");
+      throw new Error("Foto peserta B belum tersedia");
     }
     return composeTemplateFile(template, {
       duo: { a: aUrls, b: room.guestShots },
@@ -261,13 +261,13 @@ export function DuoRoom({ initialRoom }: { initialRoom: DuoRoomView }) {
     setHostError(null);
     try {
       if (finalResult) {
-        downloadBlob(finalResult.blob, `kroma-${template.slug}-duo.jpg`);
+        downloadBlob(finalResult.blob, `kromatik-${template.slug}-duo.jpg`);
       } else {
         const file = await buildFinalFile();
-        downloadBlob(file, `kroma-${template.slug}-duo.jpg`);
+        downloadBlob(file, `kromatik-${template.slug}-duo.jpg`);
       }
     } catch (error) {
-      setHostError(error instanceof Error ? error.message : "Gagal mengunduh hasil.");
+      setHostError(error instanceof Error ? error.message : "Gagal mengunduh hasil");
     } finally {
       setDownloadBusy(false);
     }
@@ -317,7 +317,7 @@ export function DuoRoom({ initialRoom }: { initialRoom: DuoRoomView }) {
           ? error.message
           : error instanceof Error
             ? error.message
-            : "Gagal menyelesaikan room. Coba lagi.",
+            : "Gagal menyelesaikan room. Coba lagi",
       );
     } finally {
       setCompleting(false);
@@ -333,7 +333,7 @@ export function DuoRoom({ initialRoom }: { initialRoom: DuoRoomView }) {
       const form = new FormData();
       form.append("templateSlug", template.slug);
       form.append("mode", "duo");
-      form.append("image", new File([finalResult.blob], `kroma-${template.slug}.jpg`, { type: "image/jpeg" }));
+      form.append("image", new File([finalResult.blob], `kromatik-${template.slug}.jpg`, { type: "image/jpeg" }));
       const data = await postFormData<{
         slug: string;
         url: string;
@@ -354,7 +354,7 @@ export function DuoRoom({ initialRoom }: { initialRoom: DuoRoomView }) {
       setHostShare({
         status: "error",
         message:
-          error instanceof ApiClientError ? error.message : "Gagal membuat link. Coba lagi sebentar lagi.",
+          error instanceof ApiClientError ? error.message : "Gagal membuat link. Coba lagi sebentar lagi",
       });
     }
   };
@@ -422,7 +422,7 @@ export function DuoRoom({ initialRoom }: { initialRoom: DuoRoomView }) {
                   Room duo sudah kedaluwarsa
                 </h1>
                 <p className="mt-2 text-sm leading-6 text-neutral-500">
-                  Room dan foto mentah berakhir setelah 48 jam. Buat room baru dari studio untuk mencoba lagi.
+                  Room dan foto mentah berakhir setelah 48 jam. Buat room baru dari studio untuk mencoba lagi
                 </p>
                 <Link href={`/studio/${template.slug}`} className="btn btn-primary mt-6">
                   Buka studio
@@ -446,7 +446,7 @@ export function DuoRoom({ initialRoom }: { initialRoom: DuoRoomView }) {
                       </span>
                       <p className="mt-4 max-w-sm text-sm leading-6 text-neutral-600">
                         Room sudah selesai dan data mentah di server sudah dihapus. Hasil akhir tersimpan di perangkat
-                        A dan dapat dibuka kembali lewat bagian Hasil terakhir di beranda.
+                        A dan dapat dibuka kembali lewat bagian Hasil terakhir di beranda
                       </p>
                     </div>
                   )}
@@ -455,11 +455,11 @@ export function DuoRoom({ initialRoom }: { initialRoom: DuoRoomView }) {
                   <div className="card p-5 sm:p-6">
                     <span className="badge badge-blue">Room selesai</span>
                     <h1 className="mt-3 font-heading text-[28px] font-semibold leading-tight tracking-[-0.03em] text-neutral-900">
-                      Hasil duo sudah jadi.
+                      Hasil duo sudah jadi
                     </h1>
                     <p className="mt-2 text-sm leading-6 text-neutral-500">
                       Hasil akhir hanya tersimpan di perangkatmu. Pasanganmu tidak mendapat salinan otomatis; kirim file
-                      atau link secara manual bila kamu ingin membagikannya.
+                      atau link secara manual bila kamu ingin membagikannya
                     </p>
                     {localSaved && (
                       <p className="mt-3 flex items-center gap-2 text-xs text-success">
@@ -544,7 +544,6 @@ export function DuoRoom({ initialRoom }: { initialRoom: DuoRoomView }) {
                             month: "long",
                             year: "numeric",
                           })}
-                          .
                         </p>
                       </div>
                     )}
@@ -565,7 +564,7 @@ export function DuoRoom({ initialRoom }: { initialRoom: DuoRoomView }) {
                       <p className="mt-3 max-w-sm text-sm leading-6 text-neutral-600">
                         Jepretan A tidak ditemukan di perangkat ini. Karena jepretanmu tidak pernah diunggah, hasil
                         tidak bisa disusun ulang. Minta pasangan membuat room baru atau buat room baru dari perangkat
-                        ini.
+                        ini
                       </p>
                       <Link href={`/studio/${template.slug}`} className="btn btn-primary mt-5">
                         Buka studio
@@ -606,11 +605,11 @@ export function DuoRoom({ initialRoom }: { initialRoom: DuoRoomView }) {
                   <div className="card p-5 sm:p-6">
                     <span className="badge badge-blue">Foto B sudah masuk</span>
                     <h1 className="mt-3 font-heading text-[26px] font-semibold leading-tight tracking-[-0.02em] text-neutral-900">
-                      Susun hasil akhirnya.
+                      Susun hasil akhirnya
                     </h1>
                     <p className="mt-2 text-sm leading-6 text-neutral-500">
                       Foto pasanganmu sudah tersimpan sementara di server. Pilih filter instan, lalu simpan hasil dan
-                      selesaikan room. Setelah selesai, foto mentah pasangan langsung dihapus.
+                      selesaikan room. Setelah selesai, foto mentah pasangan langsung dihapus
                     </p>
 
                     <div className="mt-4 rounded-base border border-neutral-200 p-3.5">
@@ -664,7 +663,7 @@ export function DuoRoom({ initialRoom }: { initialRoom: DuoRoomView }) {
 
                     <p className="mt-4 text-xs leading-5 text-neutral-500">
                       Hasil akhir disimpan lokal di perangkatmu dan muncul di beranda. Pasanganmu tidak bisa mengakses
-                      hasil ini kecuali kamu mengirim file atau link privat secara manual.
+                      hasil ini kecuali kamu mengirim file atau link privat secara manual
                     </p>
                   </div>
                 </aside>
@@ -682,7 +681,7 @@ export function DuoRoom({ initialRoom }: { initialRoom: DuoRoomView }) {
                       <AlertCircle size={24} className="text-neutral-500" aria-hidden="true" />
                       <p className="mt-3 max-w-sm text-sm leading-6 text-neutral-600">
                         Jepretan A tidak ditemukan di perangkat ini. Buat room baru dari studio agar jepretanmu
-                        tersimpan lagi.
+                        tersimpan lagi
                       </p>
                       <Link href={`/studio/${template.slug}`} className="btn btn-primary mt-5">
                         Buka studio
@@ -714,11 +713,11 @@ export function DuoRoom({ initialRoom }: { initialRoom: DuoRoomView }) {
                   <div className="card p-5 sm:p-6">
                     <span className="badge">Menunggu pasangan</span>
                     <h1 className="mt-3 font-heading text-[26px] font-semibold leading-tight tracking-[-0.03em] text-neutral-900">
-                      Kirim link room ke pasanganmu.
+                      Kirim link room ke pasanganmu
                     </h1>
                     <p className="mt-2 text-sm leading-6 text-neutral-500">
                       Jepretanmu tetap di perangkat ini. Pasangan hanya perlu membuka link, mengambil{" "}
-                      {room.guestCaptureCount} foto, lalu mengirimnya ke room. Kamu akan otomatis melihat hasilnya masuk.
+                      {room.guestCaptureCount} foto, lalu mengirimnya ke room. Kamu akan otomatis melihat hasilnya masuk
                     </p>
 
                     <div className="mt-4 rounded-base border border-neutral-200 bg-neutral-50 p-4">
@@ -750,7 +749,7 @@ export function DuoRoom({ initialRoom }: { initialRoom: DuoRoomView }) {
                           month: "long",
                           year: "numeric",
                         })}{" "}
-                        (48 jam).
+                        (48 jam)
                       </p>
                     </div>
 
@@ -762,7 +761,7 @@ export function DuoRoom({ initialRoom }: { initialRoom: DuoRoomView }) {
                       )}
                       <p>
                         {pollError ??
-                          `Menunggu pasangan mengunggah ${room.guestCaptureCount} fotonya. Halaman ini memeriksa status otomatis.`}
+                          `Menunggu pasangan mengunggah ${room.guestCaptureCount} fotonya. Halaman ini memeriksa status otomatis`}
                       </p>
                     </div>
 
@@ -778,7 +777,7 @@ export function DuoRoom({ initialRoom }: { initialRoom: DuoRoomView }) {
 
                     <p className="mt-4 text-xs leading-5 text-neutral-500">
                       Jangan tutup halaman sebelum hasil disimpan. Jika kamu menutupnya, buka kembali link room ini dari
-                      browser yang sama untuk melanjutkan.
+                      browser yang sama untuk melanjutkan
                     </p>
                   </div>
                 </aside>
@@ -798,7 +797,7 @@ export function DuoRoom({ initialRoom }: { initialRoom: DuoRoomView }) {
                   Room duo sudah kedaluwarsa
                 </h1>
                 <p className="mt-2 text-sm leading-6 text-neutral-500">
-                  Link room berlaku 48 jam. Minta pembuat room membuat room baru, lalu buka link yang baru.
+                  Link room berlaku 48 jam. Minta pembuat room membuat room baru, lalu buka link yang baru
                 </p>
                 <Link href="/" className="btn btn-secondary mt-6">
                   Kembali ke beranda
@@ -810,11 +809,11 @@ export function DuoRoom({ initialRoom }: { initialRoom: DuoRoomView }) {
                   <CheckCircle2 size={26} aria-hidden="true" />
                 </span>
                 <h1 className="mt-5 font-heading text-[28px] font-semibold tracking-[-0.03em] text-neutral-900">
-                  Fotomu sudah terkirim.
+                  Fotomu sudah terkirim
                 </h1>
                 <p className="mt-2 text-sm leading-6 text-neutral-500">
                   Hasil akhir disusun oleh pembuat room di perangkatnya. Kamu tidak bisa melihat atau mengunduh hasil
-                  dari halaman ini; minta dia mengirim salinan hasilnya secara manual ya.
+                  dari halaman ini; minta dia mengirim salinan hasilnya secara manual ya
                 </p>
                 <Link href="/" className="btn btn-secondary mt-6">
                   Kembali ke beranda
@@ -826,11 +825,11 @@ export function DuoRoom({ initialRoom }: { initialRoom: DuoRoomView }) {
                   <Users size={24} aria-hidden="true" />
                 </span>
                 <h1 className="mt-5 font-heading text-[28px] font-semibold tracking-[-0.03em] text-neutral-900">
-                  Room duo sudah selesai.
+                  Room duo sudah selesai
                 </h1>
                 <p className="mt-2 text-sm leading-6 text-neutral-500">
                   Hasil akhir dipegang oleh pembuat room. Jika kamu ingin menyimpannya, minta pembuat room mengirim file
-                  atau link privat secara manual.
+                  atau link privat secara manual
                 </p>
                 <Link href="/" className="btn btn-secondary mt-6">
                   Kembali ke beranda
@@ -880,11 +879,11 @@ export function DuoRoom({ initialRoom }: { initialRoom: DuoRoomView }) {
                   <div className="card p-5 sm:p-6">
                     <span className="badge badge-blue">Giliranmu</span>
                     <h1 className="mt-3 font-heading text-[26px] font-semibold leading-tight tracking-[-0.03em] text-neutral-900">
-                      Kirim fotomu ke room.
+                      Kirim fotomu ke room
                     </h1>
                     <p className="mt-2 text-sm leading-6 text-neutral-500">
                       Template <strong>{template.name}</strong> meminta {room.guestCaptureCount} foto darimu. Setelah
-                      dikirim, pembuat room akan menyusun hasil akhir di perangkatnya.
+                      dikirim, pembuat room akan menyusun hasil akhir di perangkatnya
                     </p>
 
                     {guestError && (
@@ -913,7 +912,7 @@ export function DuoRoom({ initialRoom }: { initialRoom: DuoRoomView }) {
 
                     <p className="mt-4 text-xs leading-5 text-neutral-500">
                       Fotomu hanya diunggah ke room ini untuk disusun oleh pembuat room, lalu dihapus setelah selesai
-                      atau maksimal 48 jam. Kamu tidak bisa melihat foto pembuat room.
+                      atau maksimal 48 jam. Kamu tidak bisa melihat foto pembuat room
                     </p>
                   </div>
                 </aside>
@@ -1012,7 +1011,7 @@ export function DuoRoom({ initialRoom }: { initialRoom: DuoRoomView }) {
                           {template.name}
                         </h1>
                         <p className="mt-1 text-sm leading-6 text-neutral-500">
-                          Ambil {room.guestCaptureCount} foto sesuai slotmu. Kamu tidak perlu login.
+                          Ambil {room.guestCaptureCount} foto sesuai slotmu. Kamu tidak perlu login
                         </p>
                       </div>
                     </div>
@@ -1025,7 +1024,7 @@ export function DuoRoom({ initialRoom }: { initialRoom: DuoRoomView }) {
                       <p className="mt-1">
                         Pembuat room sudah mengambil bagiannya di perangkatnya sendiri. Di sini kamu hanya mengambil dan
                         mengirim fotomu. Hasil akhir akan disusun oleh pembuat room, dan hanya dia yang memegang hasilnya
-                        sampai dia mengirim salinan untukmu.
+                        sampai dia mengirim salinan untukmu
                       </p>
                     </div>
 

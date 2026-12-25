@@ -49,7 +49,7 @@ interface DuoShotsRecord {
 function openDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     if (typeof indexedDB === "undefined") {
-      reject(new Error("Penyimpanan lokal tidak tersedia."));
+      reject(new Error("Penyimpanan lokal tidak tersedia"));
       return;
     }
     const request = indexedDB.open(DB_NAME, DB_VERSION);
@@ -64,22 +64,22 @@ function openDb(): Promise<IDBDatabase> {
       }
     };
     request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error ?? new Error("Gagal membuka penyimpanan lokal."));
+    request.onerror = () => reject(request.error ?? new Error("Gagal membuka penyimpanan lokal"));
   });
 }
 
 function requestToPromise<T>(request: IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {
     request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error ?? new Error("Operasi penyimpanan lokal gagal."));
+    request.onerror = () => reject(request.error ?? new Error("Operasi penyimpanan lokal gagal"));
   });
 }
 
 function transactionDone(tx: IDBTransaction): Promise<void> {
   return new Promise((resolve, reject) => {
     tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error ?? new Error("Operasi penyimpanan lokal gagal."));
-    tx.onabort = () => reject(tx.error ?? new Error("Operasi penyimpanan lokal dibatalkan."));
+    tx.onerror = () => reject(tx.error ?? new Error("Operasi penyimpanan lokal gagal"));
+    tx.onabort = () => reject(tx.error ?? new Error("Operasi penyimpanan lokal dibatalkan"));
   });
 }
 

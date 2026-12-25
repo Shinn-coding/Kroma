@@ -12,7 +12,7 @@ export async function middleware(request: NextRequest) {
       try {
         assertSameOrigin(request);
       } catch {
-        return NextResponse.json({ error: "Origin permintaan tidak valid.", code: "CSRF_REJECTED" }, { status: 403 });
+        return NextResponse.json({ error: "Origin permintaan tidak valid", code: "CSRF_REJECTED" }, { status: 403 });
       }
     }
     return NextResponse.next();
@@ -22,7 +22,7 @@ export async function middleware(request: NextRequest) {
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
     if (isApi) {
       return NextResponse.json(
-        { error: "Supabase belum dikonfigurasi untuk admin.", code: "SUPABASE_NOT_CONFIGURED" },
+        { error: "Supabase belum dikonfigurasi untuk admin", code: "SUPABASE_NOT_CONFIGURED" },
         { status: 503 },
       );
     }
@@ -35,7 +35,7 @@ export async function middleware(request: NextRequest) {
   const { response, user } = await updateAdminSession(request);
   if (!user) {
     if (isApi) {
-      return NextResponse.json({ error: "Akses admin diperlukan. Silakan login.", code: "UNAUTHORIZED" }, { status: 401 });
+      return NextResponse.json({ error: "Akses admin diperlukan. Silakan login", code: "UNAUTHORIZED" }, { status: 401 });
     }
     const login = request.nextUrl.clone();
     login.pathname = "/admin/login";
@@ -47,7 +47,7 @@ export async function middleware(request: NextRequest) {
     try {
       assertSameOrigin(request);
     } catch {
-      return NextResponse.json({ error: "Origin permintaan tidak valid.", code: "CSRF_REJECTED" }, { status: 403 });
+      return NextResponse.json({ error: "Origin permintaan tidak valid", code: "CSRF_REJECTED" }, { status: 403 });
     }
   }
 

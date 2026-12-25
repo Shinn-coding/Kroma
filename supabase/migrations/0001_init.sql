@@ -1,4 +1,4 @@
--- Kroma photobooth: schema inti, RLS, dan bucket Storage.
+-- Kromatik photobooth: schema inti, RLS, dan bucket Storage.
 create extension if not exists pgcrypto;
 
 -- ---------------------------------------------------------------------------

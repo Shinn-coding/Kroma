@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Bangun aset template Kroma dari folder assets/.
+"""Bangun aset template Kromatik dari folder assets/.
 
 Folder menentukan kompatibilitas:
   assets/solo/      -> solo saja

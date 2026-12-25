@@ -88,7 +88,7 @@ export function RecentResults() {
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2200);
     } else {
-      setError("Gagal menyalin otomatis. Pilih teks link lalu salin manual.");
+      setError("Gagal menyalin otomatis. Pilih teks link lalu salin manual");
     }
   };
 
@@ -96,7 +96,7 @@ export function RecentResults() {
     const activeShare = record.share?.deleteToken ? record.share : null;
     const question = activeShare
       ? "Hasil ini punya link berbagi aktif. Hapus dari perangkat sekaligus cabut link berbaginya?"
-      : "Hapus hasil ini dari perangkat? Tindakan ini tidak bisa dibatalkan.";
+      : "Hapus hasil ini dari perangkat? Tindakan ini tidak bisa dibatalkan";
     if (!window.confirm(question)) return;
     setError(null);
     if (activeShare?.deleteToken) {
@@ -110,7 +110,7 @@ export function RecentResults() {
         setError(
           caught instanceof ApiClientError
             ? caught.message
-            : "Gagal mencabut link berbagi. Hasil belum dihapus dari perangkat.",
+            : "Gagal mencabut link berbagi. Hasil belum dihapus dari perangkat",
         );
         setBusyId(null);
         return;
@@ -130,7 +130,7 @@ export function RecentResults() {
   const handleRevoke = async (record: LocalResult) => {
     const share = record.share;
     if (!share?.deleteToken) return;
-    if (!window.confirm("Cabut link berbagi? Link tidak akan bisa dibuka lagi.")) return;
+    if (!window.confirm("Cabut link berbagi? Link tidak akan bisa dibuka lagi")) return;
     setBusyId(record.id);
     setError(null);
     try {
@@ -140,7 +140,7 @@ export function RecentResults() {
       await clearLocalResultShare(record.id);
       await reload();
     } catch (caught) {
-      setError(caught instanceof ApiClientError ? caught.message : "Gagal mencabut link. Coba lagi.");
+      setError(caught instanceof ApiClientError ? caught.message : "Gagal mencabut link. Coba lagi");
     } finally {
       setBusyId(null);
     }
@@ -157,7 +157,7 @@ export function RecentResults() {
             </h2>
             <p className="mt-2 text-sm leading-6 text-neutral-500 sm:text-base">
               Hasil single dan duo yang kamu selesaikan muncul di sini. Tersimpan lokal di browser ini selama 7 hari
-              (maksimal 3 hasil terakhir); tidak ada yang diunggah otomatis.
+              (maksimal 3 hasil terakhir); tidak ada yang diunggah otomatis
             </p>
           </div>
         </div>
@@ -180,7 +180,7 @@ export function RecentResults() {
         ) : items.length === 0 ? (
           <div className="mt-6 flex items-center gap-3 rounded-base border border-dashed border-neutral-300 p-5 text-sm text-neutral-500">
             <Images size={18} aria-hidden="true" />
-            Belum ada hasil di perangkat ini. Selesaikan sesi single atau room duo untuk melihatnya di sini.
+            Belum ada hasil di perangkat ini. Selesaikan sesi single atau room duo untuk melihatnya di sini
           </div>
         ) : (
           <div className="mt-7 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
@@ -311,7 +311,7 @@ export function RecentResults() {
                     onClick={() =>
                       downloadBlob(
                         selected.record.image,
-                        `kroma-${selected.record.templateSlug}-${selected.record.kind}.jpg`,
+                        `kromatik-${selected.record.templateSlug}-${selected.record.kind}.jpg`,
                       )
                     }
                   >
@@ -352,7 +352,7 @@ export function RecentResults() {
                           month: "long",
                           year: "numeric",
                         })}
-                        . Siapa pun yang punya link ini bisa membuka hasilnya.
+                        . Siapa pun yang punya link ini bisa membuka hasilnya
                       </p>
                       <div className="mt-3 flex flex-wrap gap-2">
                         <a
@@ -384,7 +384,7 @@ export function RecentResults() {
                   ) : (
                     <p className="rounded-base border border-neutral-200 bg-neutral-50 p-3.5 text-xs leading-5 text-neutral-500">
                       Hasil ini belum dibagikan ke server. Gunakan tombol buat link di studio atau room duo bila ingin
-                      membagikannya secara eksplisit.
+                      membagikannya secara eksplisit
                     </p>
                   )}
 

@@ -8,6 +8,7 @@ import {
   LoaderCircle,
   Plus,
   RotateCcw,
+  RotateCw,
   Save,
   Trash2,
 } from "lucide-react";
@@ -16,23 +17,67 @@ import {
   isDuoReady,
   type AdminTemplate,
 } from "@/lib/admin-types";
+import {
+  moveSlot,
+  resizeSlot,
+  rotationFromDrag,
+  type ResizeCorner,
+} from "@/lib/calibration-geometry";
 import { ApiClientError, getJson, putJson } from "@/lib/client-api";
 import type { SlotOwner, TemplateSlot } from "@/lib/types";
 
+type DragMode = "move" | "resize" | "rotate";
+
 interface DragState {
-  mode: "move" | "resize";
+  mode: DragMode;
+  pointerId: number;
   slug: string;
   slotId: string;
   startX: number;
   startY: number;
+  stageLeft: number;
+  stageTop: number;
   scale: number;
   canvasWidth: number;
   canvasHeight: number;
   original: TemplateSlot;
+  corner?: ResizeCorner;
+  centerX?: number;
+  centerY?: number;
+  startPointerAngle?: number;
+  startRotation?: number;
 }
+
+const RESIZE_HANDLES: Array<{ key: string; corner: ResizeCorner; position: string }> = [
+  {
+    key: "top-left",
+    corner: { x: -1, y: -1 },
+    position: "left-0 top-0 -translate-x-1/2 -translate-y-1/2 cursor-nwse-resize",
+  },
+  {
+    key: "top-right",
+    corner: { x: 1, y: -1 },
+    position: "left-full top-0 -translate-x-1/2 -translate-y-1/2 cursor-nesw-resize",
+  },
+  {
+    key: "bottom-left",
+    corner: { x: -1, y: 1 },
+    position: "left-0 top-full -translate-x-1/2 -translate-y-1/2 cursor-nesw-resize",
+  },
+  {
+    key: "bottom-right",
+    corner: { x: 1, y: 1 },
+    position: "left-full top-full -translate-x-1/2 -translate-y-1/2 cursor-nwse-resize",
+  },
+];
 
 function clamp(value: number, min: number, max: number) {
   return Math.min(max, Math.max(min, value));
+}
+
+function formatDegrees(value: number) {
+  const rounded = Math.round(value * 10) / 10;
+  return Number.isInteger(rounded) ? `${rounded}` : rounded.toFixed(1);
 }
 
 function stepValue(raw: string) {
@@ -66,7 +111,7 @@ export function CalibrationEditor({ initialSlug }: { initialSlug?: string }) {
       });
       setSelectedSlotId(null);
     } catch (error) {
-      setLoadError(error instanceof ApiClientError ? error.message : "Gagal memuat data template.");
+      setLoadError(error instanceof ApiClientError ? error.message : "Gagal memuat data template");
     } finally {
       setLoading(false);
     }
@@ -102,20 +147,44 @@ export function CalibrationEditor({ initialSlug }: { initialSlug?: string }) {
   useEffect(() => {
     const onPointerMove = (event: PointerEvent) => {
       const drag = dragRef.current;
-      if (!drag) return;
-      const dx = (event.clientX - drag.startX) / drag.scale;
-      const dy = (event.clientY - drag.startY) / drag.scale;
+      if (!drag || event.pointerId !== drag.pointerId) return;
       if (drag.mode === "move") {
-        const x = Math.round(clamp(drag.original.x + dx, 0, Math.max(0, drag.canvasWidth - drag.original.w)));
-        const y = Math.round(clamp(drag.original.y + dy, 0, Math.max(0, drag.canvasHeight - drag.original.h)));
-        updateSlot(drag.slug, drag.slotId, (slot) => ({ ...slot, x, y }));
-      } else {
-        const w = Math.round(clamp(drag.original.w + dx, 24, Math.max(24, drag.canvasWidth - drag.original.x)));
-        const h = Math.round(clamp(drag.original.h + dy, 24, Math.max(24, drag.canvasHeight - drag.original.y)));
-        updateSlot(drag.slug, drag.slotId, (slot) => ({ ...slot, w, h }));
+        const dx = (event.clientX - drag.startX) / drag.scale;
+        const dy = (event.clientY - drag.startY) / drag.scale;
+        const next = moveSlot(drag.original, dx, dy, drag.canvasWidth, drag.canvasHeight);
+        updateSlot(drag.slug, drag.slotId, (slot) => ({ ...slot, x: next.x, y: next.y }));
+        return;
+      }
+      const px = (event.clientX - drag.stageLeft) / drag.scale;
+      const py = (event.clientY - drag.stageTop) / drag.scale;
+      if (drag.mode === "resize" && drag.corner) {
+        const next = resizeSlot(drag.original, drag.corner, px, py, drag.canvasWidth, drag.canvasHeight);
+        updateSlot(drag.slug, drag.slotId, (slot) => ({
+          ...slot,
+          x: next.x,
+          y: next.y,
+          w: next.w,
+          h: next.h,
+        }));
+        return;
+      }
+      if (drag.mode === "rotate") {
+        const pointerAngle = Math.atan2(py - (drag.centerY ?? 0), px - (drag.centerX ?? 0));
+        const rotation = rotationFromDrag(
+          drag.startRotation ?? 0,
+          drag.startPointerAngle ?? 0,
+          pointerAngle,
+          event.shiftKey,
+        );
+        updateSlot(drag.slug, drag.slotId, (slot) => ({
+          ...slot,
+          ...(rotation ? { rotation } : { rotation: undefined }),
+        }));
       }
     };
-    const onPointerUp = () => {
+    const onPointerUp = (event: PointerEvent) => {
+      const drag = dragRef.current;
+      if (!drag || event.pointerId !== drag.pointerId) return;
       dragRef.current = null;
     };
     window.addEventListener("pointermove", onPointerMove);
@@ -128,24 +197,54 @@ export function CalibrationEditor({ initialSlug }: { initialSlug?: string }) {
     };
   }, [updateSlot]);
 
-  const startDrag = (event: React.PointerEvent, slot: TemplateSlot, mode: DragState["mode"]) => {
+  const startDrag = (
+    event: React.PointerEvent,
+    slot: TemplateSlot,
+    mode: DragMode,
+    corner?: ResizeCorner,
+  ) => {
     if (!selectedTemplate || !stageRef.current) return;
     event.preventDefault();
     event.stopPropagation();
+    const slotElement = (event.currentTarget as HTMLElement).closest("[data-slot-id]") as HTMLElement | null;
+    slotElement?.focus({ preventScroll: true });
     setSelectedSlotId(slot.id);
+    setMessage(null);
     const rect = stageRef.current.getBoundingClientRect();
     const scale = rect.width / selectedTemplate.canvasWidth || 1;
-    dragRef.current = {
-      mode,
+    const base = {
+      pointerId: event.pointerId,
       slug: selectedTemplate.slug,
       slotId: slot.id,
       startX: event.clientX,
       startY: event.clientY,
+      stageLeft: rect.left,
+      stageTop: rect.top,
       scale,
       canvasWidth: selectedTemplate.canvasWidth,
       canvasHeight: selectedTemplate.canvasHeight,
       original: { ...slot },
     };
+    if (mode === "resize" && corner) {
+      dragRef.current = { ...base, mode, corner };
+      return;
+    }
+    if (mode === "rotate") {
+      const centerX = slot.x + slot.w / 2;
+      const centerY = slot.y + slot.h / 2;
+      const px = (event.clientX - rect.left) / scale;
+      const py = (event.clientY - rect.top) / scale;
+      dragRef.current = {
+        ...base,
+        mode,
+        centerX,
+        centerY,
+        startRotation: slot.rotation ?? 0,
+        startPointerAngle: Math.atan2(py - centerY, px - centerX),
+      };
+      return;
+    }
+    dragRef.current = { ...base, mode: "move" };
   };
 
   const addSlot = () => {
@@ -222,7 +321,7 @@ export function CalibrationEditor({ initialSlug }: { initialSlug?: string }) {
   const handleSave = async (publish: boolean) => {
     if (!selectedTemplate || savingAction) return;
     if (selectedTemplate.slots.length === 0) {
-      setMessage({ type: "error", text: "Minimal harus ada 1 slot sebelum menyimpan." });
+      setMessage({ type: "error", text: "Minimal harus ada 1 slot sebelum menyimpan" });
       return;
     }
     setSavingAction(publish ? "publish" : "draft");
@@ -256,13 +355,13 @@ export function CalibrationEditor({ initialSlug }: { initialSlug?: string }) {
       setMessage({
         type: "success",
         text: result.template.isActive
-          ? "Template tersimpan, aset dibangun ulang, dan sudah aktif di production."
-          : "Draft template tersimpan. Publish jika posisi slot sudah siap tampil.",
+          ? "Template tersimpan, aset dibangun ulang, dan sudah aktif di production"
+          : "Draft template tersimpan. Publish jika posisi slot sudah siap tampil",
       });
     } catch (error) {
       setMessage({
         type: "error",
-        text: error instanceof ApiClientError ? error.message : "Gagal menyimpan perubahan template.",
+        text: error instanceof ApiClientError ? error.message : "Gagal menyimpan perubahan template",
       });
     } finally {
       setSavingAction(null);
@@ -273,6 +372,7 @@ export function CalibrationEditor({ initialSlug }: { initialSlug?: string }) {
     selectedTemplate &&
     selectedTemplate.compatibility !== "solo" &&
     !isDuoReady(selectedTemplate.slots);
+  const selectedRotation = selectedSlot ? formatDegrees(selectedSlot.rotation ?? 0) : "0";
 
   return (
     <main className="container-page py-6 sm:py-8">
@@ -283,8 +383,10 @@ export function CalibrationEditor({ initialSlug }: { initialSlug?: string }) {
             Kalibrasi posisi slot
           </h1>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-neutral-500">
-            Geser kotak untuk memindahkan slot, tarik sudut kanan bawah untuk mengubah ukuran. Menyimpan akan membangun
-            ulang background, mask, thumbnail, lalu menyinkronkan ke Supabase.
+            Geser kotak untuk memindahkan slot, tarik salah satu pegangan sudut untuk mengubah ukuran, atau tarik
+            pegangan bundar di atas slot untuk memutar. Tahan Shift saat memutar untuk snap 15° dan gunakan tombol panah
+            untuk geser 1 px (Shift 10 px). Menyimpan akan membangun ulang background, mask, thumbnail, lalu
+            menyinkronkan ke Supabase
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -387,7 +489,7 @@ export function CalibrationEditor({ initialSlug }: { initialSlug?: string }) {
         </div>
       ) : !selectedTemplate ? (
         <div className="mt-10 rounded-base border border-dashed border-neutral-300 p-8 text-center text-sm text-neutral-500">
-          Belum ada template. Upload template baru dari halaman kelola template.
+          Belum ada template. Upload template baru dari halaman kelola template
         </div>
       ) : (
         <div className="mt-6 grid gap-6 lg:grid-cols-12 lg:gap-8">
@@ -417,7 +519,7 @@ export function CalibrationEditor({ initialSlug }: { initialSlug?: string }) {
             <div className="rounded-base border border-neutral-200 bg-neutral-100 p-3 sm:p-5">
               <div
                 ref={stageRef}
-                className="relative mx-auto w-full max-w-[560px] select-none overflow-hidden rounded-[4px] bg-white shadow-card"
+                className="relative mx-auto w-full max-w-[560px] select-none rounded-[4px] bg-white shadow-card"
                 style={{ aspectRatio: `${selectedTemplate.canvasWidth} / ${selectedTemplate.canvasHeight}` }}
                 onPointerDown={() => setSelectedSlotId(null)}
               >
@@ -425,21 +527,28 @@ export function CalibrationEditor({ initialSlug }: { initialSlug?: string }) {
                   src={selectedTemplate.backgroundPath}
                   alt={`Background ${selectedTemplate.name}`}
                   draggable={false}
-                  className="pointer-events-none absolute inset-0 h-full w-full object-fill"
+                  className="pointer-events-none absolute inset-0 h-full w-full rounded-[4px] object-fill"
                 />
                 {showOverlay && (
                   <img
                     src={selectedTemplate.overlayPath}
                     alt=""
                     draggable={false}
-                    className="pointer-events-none absolute inset-0 h-full w-full object-fill opacity-70"
+                    className="pointer-events-none absolute inset-0 h-full w-full rounded-[4px] object-fill opacity-70"
                   />
+                )}
+                {selectedSlot && (
+                  <div className="pointer-events-none absolute right-2 top-2 z-30 rounded-base bg-neutral-900/85 px-2.5 py-1.5 font-mono text-[11px] leading-none text-white shadow-sm">
+                    {selectedSlot.id} · X {selectedSlot.x} · Y {selectedSlot.y} · {selectedSlot.w}×{selectedSlot.h} ·{" "}
+                    {selectedRotation}°
+                  </div>
                 )}
                 {selectedTemplate.slots.map((slot, index) => {
                   const active = slot.id === selectedSlotId;
                   return (
                     <div
                       key={slot.id}
+                      data-slot-id={slot.id}
                       role="button"
                       tabIndex={0}
                       aria-label={`Slot ${slot.id}${slot.owner ? ` owner ${slot.owner}` : ""} momen ${slot.moment}`}
@@ -448,12 +557,31 @@ export function CalibrationEditor({ initialSlug }: { initialSlug?: string }) {
                         if (event.key === "Enter" || event.key === " ") {
                           event.preventDefault();
                           setSelectedSlotId(slot.id);
+                          return;
                         }
+                        const step = event.shiftKey ? 10 : 1;
+                        const dx =
+                          event.key === "ArrowLeft" ? -step : event.key === "ArrowRight" ? step : 0;
+                        const dy = event.key === "ArrowUp" ? -step : event.key === "ArrowDown" ? step : 0;
+                        if (dx === 0 && dy === 0) return;
+                        event.preventDefault();
+                        setSelectedSlotId(slot.id);
+                        updateSlot(selectedTemplate.slug, slot.id, (current) => {
+                          const next = moveSlot(
+                            current,
+                            dx,
+                            dy,
+                            selectedTemplate.canvasWidth,
+                            selectedTemplate.canvasHeight,
+                          );
+                          return { ...current, x: next.x, y: next.y };
+                        });
+                        setMessage(null);
                       }}
-                      className={`absolute cursor-move touch-none border-2 outline-none transition-colors ${
+                      className={`absolute touch-none border-2 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-cyan-500 focus-visible:ring-offset-2 ${
                         active
-                          ? "z-20 border-cyan-500 bg-cyan-400/20"
-                          : "z-10 border-primary-500/80 bg-primary-500/10 hover:border-primary-700"
+                          ? "z-20 cursor-grab border-cyan-500 bg-cyan-400/20 active:cursor-grabbing"
+                          : "z-10 cursor-grab border-primary-500/80 bg-primary-500/10 hover:border-primary-700 active:cursor-grabbing"
                       }`}
                       style={{
                         left: `${(slot.x / selectedTemplate.canvasWidth) * 100}%`,
@@ -470,13 +598,33 @@ export function CalibrationEditor({ initialSlug }: { initialSlug?: string }) {
                       >
                         {slot.owner ? `${slot.owner.toUpperCase()}${slot.moment}` : `${index + 1}`}
                       </span>
-                      <span
-                        role="presentation"
-                        onPointerDown={(event) => startDrag(event, slot, "resize")}
-                        className={`absolute bottom-0 right-0 size-4 translate-x-1/2 translate-y-1/2 cursor-nwse-resize touch-none rounded-sm border border-white ${
-                          active ? "bg-cyan-600" : "bg-primary-600"
-                        }`}
-                      />
+                      {active && (
+                        <>
+                          <span className="pointer-events-none absolute left-1/2 top-0 h-6 w-px -translate-x-1/2 -translate-y-full bg-cyan-600/60" />
+                          <span
+                            role="presentation"
+                            onPointerDown={(event) => startDrag(event, slot, "rotate")}
+                            className="absolute left-1/2 top-[-24px] z-30 flex size-6 -translate-x-1/2 -translate-y-1/2 touch-none cursor-grab items-center justify-center active:cursor-grabbing"
+                            title="Tarik untuk memutar (Shift untuk snap 15°)"
+                          >
+                            <span className="flex size-4 items-center justify-center rounded-full border-2 border-white bg-cyan-600 text-white shadow-sm">
+                              <RotateCw size={9} aria-hidden="true" />
+                            </span>
+                          </span>
+                          {RESIZE_HANDLES.map((handle) => (
+                            <span
+                              key={handle.key}
+                              role="presentation"
+                              onPointerDown={(event) =>
+                                startDrag(event, slot, "resize", handle.corner)
+                              }
+                              className={`absolute z-30 flex size-6 touch-none items-center justify-center ${handle.position}`}
+                            >
+                              <span className="size-2.5 rounded-sm border-2 border-white bg-cyan-600 shadow-sm" />
+                            </span>
+                          ))}
+                        </>
+                      )}
                     </div>
                   );
                 })}
@@ -485,7 +633,7 @@ export function CalibrationEditor({ initialSlug }: { initialSlug?: string }) {
 
             <p className="mt-3 text-xs leading-5 text-neutral-500">
               Latar dan overlay diambil dari aset template yang tersimpan. Setelah menyimpan, aset baru diunggah ke
-              Supabase Storage dengan versi cache baru dan langsung dipakai production.
+              Supabase Storage dengan versi cache baru dan langsung dipakai production
             </p>
           </section>
 
@@ -579,8 +727,8 @@ export function CalibrationEditor({ initialSlug }: { initialSlug?: string }) {
                   {needsDuoWarning && (
                     <p className="rounded-base border border-neutral-200 bg-neutral-50 p-3 text-xs leading-5 text-neutral-600">
                       {selectedTemplate.compatibility === "duo"
-                        ? "Template duo wajib punya slot owner A dan B dengan momen berurutan mulai 0 sebelum bisa disimpan."
-                        : "Slot duo belum lengkap (owner A dan B momen berurutan). Template tetap bisa tampil mode solo; lengkapi bila ingin mode duo."}
+                        ? "Template duo wajib punya slot owner A dan B dengan momen berurutan mulai 0 sebelum bisa disimpan"
+                        : "Slot duo belum lengkap (owner A dan B momen berurutan). Template tetap bisa tampil mode solo; lengkapi bila ingin mode duo"}
                     </p>
                   )}
                 </div>
@@ -626,7 +774,7 @@ export function CalibrationEditor({ initialSlug }: { initialSlug?: string }) {
                 {!selectedSlot ? (
                   <p className="mt-4 text-sm leading-6 text-neutral-500">
                     Klik salah satu kotak slot di pratinjau untuk mengedit posisi, ukuran, rotasi, owner, dan momen.
-                    Gunakan tombol + untuk menambah slot baru.
+                    Gunakan tombol + untuk menambah slot baru dan tombol panah untuk menggeser slot terpilih
                   </p>
                 ) : (
                   <div className="mt-4 grid gap-3">
@@ -747,11 +895,11 @@ export function CalibrationEditor({ initialSlug }: { initialSlug?: string }) {
                 <p className="font-medium text-neutral-900">Draft vs publish</p>
                 <p className="mt-2">
                   Draft disimpan di Supabase tanpa mengubah tampilan production. Publish mengaktifkan template dan
-                  asetnya langsung muncul di galeri publik.
+                  asetnya langsung muncul di galeri publik
                 </p>
                 <p className="mt-2">
                   Template dengan mask placeholder mengikuti bentuk area abu-abu di gambar sumber; jumlah slot harus
-                  sama dengan jumlah area placeholder saat menyimpan.
+                  sama dengan jumlah area placeholder saat menyimpan
                 </p>
               </div>
             </div>

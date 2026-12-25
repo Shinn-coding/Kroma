@@ -20,7 +20,7 @@ export function loadImage(src: string): Promise<HTMLImageElement> {
     const image = new Image();
     if (/^https?:\/\//i.test(src)) image.crossOrigin = "anonymous";
     image.onload = () => resolve(image);
-    image.onerror = () => reject(new Error("Gagal memuat gambar."));
+    image.onerror = () => reject(new Error("Gagal memuat gambar"));
     image.src = src;
   });
 }
@@ -176,7 +176,7 @@ export async function composeTemplate(template: Template, input: ComposeInput): 
   canvas.width = template.canvasWidth;
   canvas.height = template.canvasHeight;
   const ctx = canvas.getContext("2d");
-  if (!ctx) throw new Error("Canvas tidak didukung browser ini.");
+  if (!ctx) throw new Error("Canvas tidak didukung browser ini");
 
   const [background, overlay] = await Promise.all([
     loadImage(template.backgroundPath),
@@ -244,7 +244,7 @@ export async function composeTemplate(template: Template, input: ComposeInput): 
 export function canvasToJpegBlob(canvas: HTMLCanvasElement, quality = 0.92): Promise<Blob> {
   return new Promise((resolve, reject) => {
     canvas.toBlob(
-      (blob) => (blob ? resolve(blob) : reject(new Error("Gagal membuat file gambar."))),
+      (blob) => (blob ? resolve(blob) : reject(new Error("Gagal membuat file gambar"))),
       "image/jpeg",
       quality,
     );
@@ -254,7 +254,7 @@ export function canvasToJpegBlob(canvas: HTMLCanvasElement, quality = 0.92): Pro
 export async function composeTemplateFile(template: Template, input: ComposeInput): Promise<File> {
   const canvas = await composeTemplate(template, input);
   const blob = await canvasToJpegBlob(canvas);
-  return new File([blob], `kroma-${template.slug}.jpg`, { type: "image/jpeg" });
+  return new File([blob], `kromatik-${template.slug}.jpg`, { type: "image/jpeg" });
 }
 
 export function downloadBlob(blob: Blob, filename: string) {
@@ -271,7 +271,7 @@ export function downloadBlob(blob: Blob, filename: string) {
 /** Ambil frame dari elemen video ke Blob JPEG. Mirror untuk kamera depan. */
 export function captureVideoFrame(video: HTMLVideoElement, mirror: boolean): Promise<Blob> {
   if (!video.videoWidth || !video.videoHeight) {
-    return Promise.reject(new Error("Preview kamera belum siap. Tunggu sebentar lalu coba lagi."));
+    return Promise.reject(new Error("Preview kamera belum siap. Tunggu sebentar lalu coba lagi"));
   }
 
   const maxSide = 1600;
@@ -283,7 +283,7 @@ export function captureVideoFrame(video: HTMLVideoElement, mirror: boolean): Pro
   canvas.width = width;
   canvas.height = height;
   const ctx = canvas.getContext("2d");
-  if (!ctx) return Promise.reject(new Error("Canvas tidak didukung browser ini."));
+  if (!ctx) return Promise.reject(new Error("Canvas tidak didukung browser ini"));
 
   if (mirror) {
     ctx.translate(width, 0);
@@ -293,7 +293,7 @@ export function captureVideoFrame(video: HTMLVideoElement, mirror: boolean): Pro
 
   return new Promise((resolve, reject) => {
     canvas.toBlob(
-      (blob) => (blob ? resolve(blob) : reject(new Error("Gagal mengambil foto."))),
+      (blob) => (blob ? resolve(blob) : reject(new Error("Gagal mengambil foto"))),
       "image/jpeg",
       0.9,
     );

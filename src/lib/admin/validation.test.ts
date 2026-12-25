@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   assertCompatibilitySlots,
+  calibrationSchema,
   duoSlotsReady,
   parseOrThrow,
   slugSchema,
@@ -29,6 +30,30 @@ describe("validasi admin template", () => {
     expect(uploadInitSchema.safeParse(base).success).toBe(true);
     expect(uploadInitSchema.safeParse({ ...base, file: { ...base.file, type: "image/svg+xml" } }).success).toBe(false);
     expect(uploadInitSchema.safeParse({ ...base, file: { ...base.file, size: 50 * 1024 * 1024 } }).success).toBe(false);
+  });
+
+  it("deskripsi dibersihkan dari titik di akhir saat upload dan kalibrasi", () => {
+    const base = {
+      slug: "summer-polaroid",
+      name: "Summer Polaroid",
+      category: "Polaroid",
+      compatibility: "solo" as const,
+      radius: 2,
+      file: { name: "template.png", type: "image/png" as const, size: 1024 },
+    };
+    const uploaded = uploadInitSchema.parse({ ...base, description: "Bingkai seru untuk berdua..." });
+    expect(uploaded.description).toBe("Bingkai seru untuk berdua");
+    expect(uploadInitSchema.parse({ ...base, description: undefined }).description).toBe("");
+
+    const calibrated = calibrationSchema.parse({
+      name: "Summer Polaroid",
+      category: "Polaroid",
+      description: "Bingkai seru untuk berdua.",
+      radius: 2,
+      sortOrder: 1,
+      slots: [{ id: "s1", x: 0, y: 0, w: 100, h: 100, moment: 0 }],
+    });
+    expect(calibrated.description).toBe("Bingkai seru untuk berdua");
   });
 
   it("validasi slot dan duo berurutan", () => {

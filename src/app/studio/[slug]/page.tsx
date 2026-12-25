@@ -17,7 +17,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const template = await findActiveTemplate(slug);
   return {
     title: template ? `Studio ${template.name}` : "Studio",
-    description: template?.description ?? "Ambil foto langsung dari kamera di browser.",
+    description: template?.description ?? "Ambil foto langsung dari kamera di browser",
   };
 }
 

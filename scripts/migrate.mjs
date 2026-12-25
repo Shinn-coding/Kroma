@@ -133,6 +133,20 @@ try {
     throw new Error('Policy publik "Public read results" masih ada; bucket results harus diakses lewat signed URL.');
   }
 
+  const serviceRoleGrants = await client.query(`
+    select t.table_name,
+           has_table_privilege('service_role', 'public.' || t.table_name, 'SELECT') as can_select,
+           has_table_privilege('service_role', 'public.' || t.table_name, 'INSERT') as can_insert,
+           has_table_privilege('service_role', 'public.' || t.table_name, 'UPDATE') as can_update,
+           has_table_privilege('service_role', 'public.' || t.table_name, 'DELETE') as can_delete
+    from unnest(array['templates', 'photo_results', 'duo_rooms', 'duo_shots']) as t(table_name)
+  `);
+  for (const row of serviceRoleGrants.rows) {
+    if (!row.can_select || !row.can_insert || !row.can_update || !row.can_delete) {
+      throw new Error(`Role service_role belum punya izin lengkap pada public.${row.table_name} (jalankan migration 0006).`);
+    }
+  }
+
   const templateSummary = await client.query(`
     select compatibility, count(*)::int as count
     from public.templates

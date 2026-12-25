@@ -16,7 +16,7 @@ export default function NotFound() {
           Halaman tidak ditemukan
         </h1>
         <p className="mt-2 max-w-md text-neutral-500">
-          Template atau halaman yang kamu cari tidak tersedia. Coba pilih template lain dari galeri.
+          Template atau halaman yang kamu cari tidak tersedia. Coba pilih template lain dari galeri
         </p>
         <Link href="/#template" className="btn btn-primary mt-6">
           <ArrowLeft size={16} aria-hidden="true" />

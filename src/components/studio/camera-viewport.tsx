@@ -107,7 +107,7 @@ export function CameraViewport({
           </span>
           <h2 className="mt-5 font-heading text-2xl font-semibold tracking-[-0.02em] text-neutral-900">Izinkan kamera</h2>
           <p className="mt-2 max-w-sm text-sm leading-6 text-neutral-500">
-            Kamu perlu memberi izin kamera untuk memotret. Foto baru dikirim saat kamu memilih untuk membagikannya.
+            Kamu perlu memberi izin kamera untuk memotret. Foto baru dikirim saat kamu memilih untuk membagikannya
           </p>
           <button type="button" className="btn btn-primary mt-5" onClick={onStart}>
             <Camera size={16} aria-hidden="true" />
@@ -121,7 +121,7 @@ export function CameraViewport({
           <LoaderCircle size={30} className="animate-spin text-neutral-900" aria-hidden="true" />
           <h2 className="mt-4 font-heading text-xl font-semibold text-neutral-900">Menyiapkan kamera</h2>
           <p className="mt-2 max-w-sm text-sm text-neutral-500">
-            Kalau browser menampilkan permintaan izin, pilih <span className="font-medium text-neutral-900">Izinkan</span>.
+            Kalau browser menampilkan permintaan izin, pilih <span className="font-medium text-neutral-900">Izinkan</span>
           </p>
         </div>
       )}

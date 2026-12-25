@@ -33,7 +33,7 @@ export function AdminLoginForm({
       });
       window.location.assign(safeNextPath(nextPath));
     } catch (err) {
-      setError(err instanceof ApiClientError ? err.message : "Gagal login. Coba lagi sebentar lagi.");
+      setError(err instanceof ApiClientError ? err.message : "Gagal login. Coba lagi sebentar lagi");
       setSubmitting(false);
     }
   };

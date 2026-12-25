@@ -22,15 +22,15 @@ import type { DuoRoomView, Template } from "@/lib/types";
 
 function assertCode(code: string) {
   if (!/^[A-Z0-9]{8}$/.test(code)) {
-    throw new AppError("Kode room tidak valid.", 400, "INVALID_ROOM_CODE");
+    throw new AppError("Kode room tidak valid", 400, "INVALID_ROOM_CODE");
   }
 }
 
 async function assertTemplateForDuo(templateSlug: string): Promise<Template> {
   const template = await findActiveTemplate(templateSlug);
-  if (!template) throw new AppError("Template tidak ditemukan.", 404, "TEMPLATE_NOT_FOUND");
+  if (!template) throw new AppError("Template tidak ditemukan", 404, "TEMPLATE_NOT_FOUND");
   if (!isTemplateAvailable(template, "duo")) {
-    throw new AppError("Template ini belum siap untuk mode duo.", 400, "WRONG_TEMPLATE_MODE");
+    throw new AppError("Template ini belum siap untuk mode duo", 400, "WRONG_TEMPLATE_MODE");
   }
   return template;
 }
@@ -77,14 +77,14 @@ export async function createDuoRoomFromTemplate(templateSlug: string) {
 export async function getDuoRoomView(code: string, hostToken?: string): Promise<DuoRoomView> {
   assertCode(code);
   const room = await findDuoRoomByCode(code);
-  if (!room) throw new AppError("Room duo tidak ditemukan.", 404, "ROOM_NOT_FOUND");
+  if (!room) throw new AppError("Room duo tidak ditemukan", 404, "ROOM_NOT_FOUND");
 
   if (hostToken && (!room.host_token_hash || hashToken(hostToken) !== room.host_token_hash)) {
-    throw new AppError("Token host tidak valid.", 403, "HOST_AUTH_FAILED");
+    throw new AppError("Token host tidak valid", 403, "HOST_AUTH_FAILED");
   }
 
   const template = await findActiveTemplate(room.template_slug);
-  if (!template) throw new AppError("Template room tidak ditemukan.", 404, "TEMPLATE_NOT_FOUND");
+  if (!template) throw new AppError("Template room tidak ditemukan", 404, "TEMPLATE_NOT_FOUND");
   const counts = captureCounts(template);
 
   if ((room.status === "waiting" || room.status === "submitted") && isExpired(room)) {
@@ -121,29 +121,29 @@ export async function getDuoRoomView(code: string, hostToken?: string): Promise<
 export async function submitGuestShots(code: string, files: File[]) {
   assertCode(code);
   const room = await findDuoRoomByCode(code);
-  if (!room) throw new AppError("Room duo tidak ditemukan.", 404, "ROOM_NOT_FOUND");
+  if (!room) throw new AppError("Room duo tidak ditemukan", 404, "ROOM_NOT_FOUND");
   if (room.status === "expired" || isExpired(room)) {
     if (room.status !== "expired") {
       await cleanupRoomShots(room.id);
       await markRoomExpired(room.id);
     }
-    throw new AppError("Room duo sudah kedaluwarsa. Minta pasanganmu membuat room baru.", 410, "ROOM_EXPIRED");
+    throw new AppError("Room duo sudah kedaluwarsa. Minta pasanganmu membuat room baru", 410, "ROOM_EXPIRED");
   }
   if (room.status === "submitted") {
-    throw new AppError("Foto untuk room ini sudah dikirim.", 409, "ROOM_ALREADY_SUBMITTED");
+    throw new AppError("Foto untuk room ini sudah dikirim", 409, "ROOM_ALREADY_SUBMITTED");
   }
   if (room.status === "complete") {
-    throw new AppError("Room duo sudah selesai.", 409, "ROOM_COMPLETE");
+    throw new AppError("Room duo sudah selesai", 409, "ROOM_COMPLETE");
   }
 
   const template = await findActiveTemplate(room.template_slug);
-  if (!template) throw new AppError("Template room tidak ditemukan.", 404, "TEMPLATE_NOT_FOUND");
+  if (!template) throw new AppError("Template room tidak ditemukan", 404, "TEMPLATE_NOT_FOUND");
   if (!isTemplateAvailable(template, "duo")) {
-    throw new AppError("Template room tidak lagi mendukung mode duo.", 400, "WRONG_TEMPLATE_MODE");
+    throw new AppError("Template room tidak lagi mendukung mode duo", 400, "WRONG_TEMPLATE_MODE");
   }
   const { guestCaptureCount } = captureCounts(template);
   if (files.length !== guestCaptureCount) {
-    throw new AppError(`Room ini membutuhkan ${guestCaptureCount} foto dari peserta B.`, 400, "INVALID_SHOT_COUNT");
+    throw new AppError(`Room ini membutuhkan ${guestCaptureCount} foto dari peserta B`, 400, "INVALID_SHOT_COUNT");
   }
 
   const validated = [];
@@ -168,7 +168,7 @@ export async function submitGuestShots(code: string, files: File[]) {
     if (!updated) {
       await removeDuoRawPaths(uploaded);
       await deleteDuoShotsForRoom(room.id);
-      throw new AppError("Gagal mengirim foto ke room. Coba lagi.", 409, "ROOM_SUBMIT_FAILED");
+      throw new AppError("Gagal mengirim foto ke room. Coba lagi", 409, "ROOM_SUBMIT_FAILED");
     }
   } catch (error) {
     if (!(error instanceof AppError && error.code === "ROOM_SUBMIT_FAILED")) {
@@ -184,11 +184,11 @@ export async function submitGuestShots(code: string, files: File[]) {
 /** Host A menandai selesai; foto mentah B langsung dihapus. */
 export async function completeDuoRoomByHost(code: string, hostToken: string) {
   assertCode(code);
-  if (!hostToken) throw new AppError("Token host tidak valid.", 403, "HOST_AUTH_FAILED");
+  if (!hostToken) throw new AppError("Token host tidak valid", 403, "HOST_AUTH_FAILED");
   const room = await findDuoRoomByCode(code);
-  if (!room) throw new AppError("Room duo tidak ditemukan.", 404, "ROOM_NOT_FOUND");
+  if (!room) throw new AppError("Room duo tidak ditemukan", 404, "ROOM_NOT_FOUND");
   if (!room.host_token_hash || hashToken(hostToken) !== room.host_token_hash) {
-    throw new AppError("Token host tidak valid.", 403, "HOST_AUTH_FAILED");
+    throw new AppError("Token host tidak valid", 403, "HOST_AUTH_FAILED");
   }
   if (room.status === "complete") {
     await cleanupRoomShots(room.id).catch((error) => {
@@ -199,14 +199,14 @@ export async function completeDuoRoomByHost(code: string, hostToken: string) {
   if (room.status === "expired" || isExpired(room)) {
     await cleanupRoomShots(room.id);
     await markRoomExpired(room.id);
-    throw new AppError("Room duo sudah kedaluwarsa.", 410, "ROOM_EXPIRED");
+    throw new AppError("Room duo sudah kedaluwarsa", 410, "ROOM_EXPIRED");
   }
 
   const updated = await markRoomComplete(code);
   if (!updated) {
     const latest = await findDuoRoomByCode(code);
     if (latest?.status === "complete") return { code, status: "complete" as const };
-    throw new AppError("Gagal menyelesaikan room duo. Coba lagi.", 502, "ROOM_COMPLETE_FAILED");
+    throw new AppError("Gagal menyelesaikan room duo. Coba lagi", 502, "ROOM_COMPLETE_FAILED");
   }
   await cleanupRoomShots(room.id);
   return { code, status: "complete" as const };

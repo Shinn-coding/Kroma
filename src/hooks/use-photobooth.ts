@@ -86,7 +86,7 @@ export function usePhotobooth(
       setCountdown(null);
 
       const video = videoRef.current;
-      if (!video) throw new Error("Preview kamera belum siap. Tunggu sebentar lalu coba lagi.");
+      if (!video) throw new Error("Preview kamera belum siap. Tunggu sebentar lalu coba lagi");
       const blob = await captureVideoFrame(video, mirror);
       if (token !== tokenRef.current) return;
 
@@ -107,7 +107,7 @@ export function usePhotobooth(
       }
     } catch (caught) {
       if (token === tokenRef.current) {
-        setError(caught instanceof Error ? caught.message : "Gagal mengambil foto. Coba lagi.");
+        setError(caught instanceof Error ? caught.message : "Gagal mengambil foto. Coba lagi");
       }
     } finally {
       if (token === tokenRef.current) {

@@ -75,15 +75,15 @@ export async function getAdminUser(): Promise<AdminUser | null> {
 export async function requireAdminApi(): Promise<{ user: AdminUser; supabase: NonNullable<ReturnType<typeof getSupabaseAdmin>> }> {
   if (!isSupabaseAuthConfigured()) {
     throw new AppError(
-      "Supabase belum dikonfigurasi. Isi NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY, dan ADMIN_EMAILS.",
+      "Supabase belum dikonfigurasi. Isi NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY, dan ADMIN_EMAILS",
       503,
       "SUPABASE_NOT_CONFIGURED",
     );
   }
   const user = await getAdminUser();
-  if (!user) throw new AppError("Akses admin diperlukan. Silakan login ulang.", 401, "UNAUTHORIZED");
+  if (!user) throw new AppError("Akses admin diperlukan. Silakan login ulang", 401, "UNAUTHORIZED");
   const supabase = getSupabaseAdmin();
-  if (!supabase) throw new AppError("Supabase service role belum dikonfigurasi.", 503, "SUPABASE_NOT_CONFIGURED");
+  if (!supabase) throw new AppError("Supabase service role belum dikonfigurasi", 503, "SUPABASE_NOT_CONFIGURED");
   return { user, supabase };
 }
 

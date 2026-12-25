@@ -10,12 +10,12 @@ const inter = Inter({
 
 export const metadata: Metadata = {
   title: {
-    default: "Kroma — Photobooth web gratis",
-    template: "%s · Kroma",
+    default: "Kromatik — Photobooth web gratis",
+    template: "%s · Kromatik",
   },
   description:
-    "Photobooth web gratis tanpa login. Pilih template, jepret langsung dari kamera, lalu bagikan link dan unduh hasilnya.",
-  applicationName: "Kroma",
+    "Photobooth web gratis tanpa login. Pilih template, jepret langsung dari kamera, lalu bagikan link dan unduh hasilnya",
+  applicationName: "Kromatik",
 };
 
 export const viewport: Viewport = {

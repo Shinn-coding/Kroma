@@ -18,19 +18,19 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     const data = await getResultPageData(slug);
     if (!data) return { title: "Hasil foto", robots: { index: false, follow: false } };
     const title = `Hasil ${data.templateName}`;
-    const description = `Lihat dan unduh hasil photobooth ${data.templateName} dari Kroma.`;
+    const description = `Lihat dan unduh hasil photobooth ${data.templateName} dari Kromatik`;
     return {
       title,
       description,
       robots: { index: false, follow: false },
       openGraph: {
-        title: `${title} · Kroma`,
+        title: `${title} · Kromatik`,
         description,
         images: [{ url: data.imageUrl, width: data.width, height: data.height, alt: title }],
       },
       twitter: {
         card: "summary_large_image",
-        title: `${title} · Kroma`,
+        title: `${title} · Kromatik`,
         description,
         images: [data.imageUrl],
       },
@@ -53,7 +53,7 @@ function UnavailableResult() {
         </h1>
         <p className="mt-2 max-w-lg text-neutral-500">
           Fitur berbagi link membutuhkan koneksi Supabase yang sudah dikonfigurasi. Kamu tetap bisa memakai photobooth dan
-          mengunduh hasil langsung dari halaman studio.
+          mengunduh hasil langsung dari halaman studio
         </p>
         <Link href="/#template" className="btn btn-secondary mt-6">
           <ArrowLeft size={16} aria-hidden="true" />
@@ -80,7 +80,7 @@ export default async function ResultPage({ params }: PageProps) {
 
   if (!data) notFound();
 
-  const filename = `kroma-${data.slug}.jpg`;
+  const filename = `kromatik-${data.slug}.jpg`;
   const createdLabel = new Date(data.createdAt).toLocaleDateString("id-ID", {
     day: "numeric",
     month: "long",
@@ -110,11 +110,11 @@ export default async function ResultPage({ params }: PageProps) {
                 <span className="text-sm text-neutral-500">{data.templateName}</span>
               </div>
               <h1 className="mt-3 font-heading text-[30px] font-semibold leading-tight tracking-[-0.03em] text-neutral-900">
-                Momen kamu sudah jadi.
+                Momen kamu sudah jadi
               </h1>
               <p className="mt-2 text-sm leading-6 text-neutral-500">
                 Unduh file fotonya atau salin link di bawah untuk dibagikan. Siapa pun yang punya link ini bisa melihat
-                hasil yang sama.
+                hasil yang sama
               </p>
               <p className="mt-3 text-xs text-neutral-500">
                 Dibuat {createdLabel}
@@ -139,7 +139,7 @@ export default async function ResultPage({ params }: PageProps) {
 
               <p className="mt-4 text-xs leading-5 text-neutral-500">
                 Link ini bersifat privat dan tidak diindeks mesin pencari. Siapa pun yang memegang link dapat membuka
-                hasilnya sampai masa berlakunya habis. Pemilik dapat mencabut link dari beranda.
+                hasilnya sampai masa berlakunya habis. Pemilik dapat mencabut link dari beranda
               </p>
             </div>
           </aside>

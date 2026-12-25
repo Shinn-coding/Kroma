@@ -37,7 +37,7 @@ export async function createPhotoResult(input: CreateResultInput): Promise<Photo
     .upload(imagePath, bytes, { contentType: input.contentType, upsert: false });
   if (upload.error) {
     console.error("Gagal upload hasil:", upload.error.message);
-    throw new AppError("Gagal menyimpan foto hasil. Coba lagi.", 502, "UPLOAD_FAILED");
+    throw new AppError("Gagal menyimpan foto hasil. Coba lagi", 502, "UPLOAD_FAILED");
   }
 
   const { data, error } = await supabase
@@ -57,7 +57,7 @@ export async function createPhotoResult(input: CreateResultInput): Promise<Photo
   if (error || !data) {
     await supabase.storage.from("results").remove([imagePath]);
     console.error("Gagal menyimpan metadata hasil:", error?.message);
-    throw new AppError("Gagal menyimpan data hasil. Coba lagi.", 502, "DB_INSERT_FAILED");
+    throw new AppError("Gagal menyimpan data hasil. Coba lagi", 502, "DB_INSERT_FAILED");
   }
 
   return data as PhotoResultRow;
@@ -73,7 +73,7 @@ export async function findPhotoResultBySlug(slug: string): Promise<PhotoResultRo
 
   if (error) {
     console.error("Gagal membaca hasil:", error.message);
-    throw new AppError("Gagal membaca hasil foto.", 502, "DB_READ_FAILED");
+    throw new AppError("Gagal membaca hasil foto", 502, "DB_READ_FAILED");
   }
   return (data as PhotoResultRow | null) ?? null;
 }
@@ -83,11 +83,11 @@ export async function createSignedResultUrls(slug: string, imagePath: string) {
   const expiresIn = 60 * 60 * 6;
   const [view, download] = await Promise.all([
     supabase.storage.from("results").createSignedUrl(imagePath, expiresIn),
-    supabase.storage.from("results").createSignedUrl(imagePath, expiresIn, { download: `kroma-${slug}.jpg` }),
+    supabase.storage.from("results").createSignedUrl(imagePath, expiresIn, { download: `kromatik-${slug}.jpg` }),
   ]);
   if (view.error || !view.data || download.error || !download.data) {
     console.error("Gagal membuat signed URL hasil:", view.error?.message ?? download.error?.message);
-    throw new AppError("Gagal menyiapkan akses foto.", 502, "SIGN_FAILED");
+    throw new AppError("Gagal menyiapkan akses foto", 502, "SIGN_FAILED");
   }
   return { imageUrl: view.data.signedUrl, downloadUrl: download.data.signedUrl };
 }
@@ -120,7 +120,7 @@ export async function deletePhotoResultRow(slug: string) {
   const { error } = await supabase.from("photo_results").delete().eq("slug", slug);
   if (error) {
     console.error("Gagal menghapus metadata hasil:", error.message);
-    throw new AppError("Gagal menghapus hasil.", 502, "DB_DELETE_FAILED");
+    throw new AppError("Gagal menghapus hasil", 502, "DB_DELETE_FAILED");
   }
 }
 
@@ -136,7 +136,7 @@ export async function findExpiredResults(limit = 50): Promise<PhotoResultRow[]> 
 
   if (error) {
     console.error("Gagal mencari hasil kedaluwarsa:", error.message);
-    throw new AppError("Gagal mencari hasil kedaluwarsa.", 502, "DB_READ_FAILED");
+    throw new AppError("Gagal mencari hasil kedaluwarsa", 502, "DB_READ_FAILED");
   }
   return (data as PhotoResultRow[]) ?? [];
 }

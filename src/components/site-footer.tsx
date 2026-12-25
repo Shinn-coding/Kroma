@@ -6,14 +6,14 @@ export function SiteFooter() {
     <footer className="border-t border-neutral-200">
       <div className="container-page flex flex-col gap-6 py-10 sm:flex-row sm:items-start sm:justify-between">
         <div className="max-w-sm">
-          <Link href="/" className="inline-flex items-center gap-2.5 rounded-base" aria-label="Kroma — beranda">
+          <Link href="/" className="inline-flex items-center gap-2.5 rounded-base" aria-label="Kromatik — beranda">
             <span className="grid size-8 place-items-center rounded-base bg-primary-500 text-on-primary">
               <Aperture size={18} strokeWidth={2} aria-hidden="true" />
             </span>
-            <span className="text-lg font-semibold tracking-[-0.03em] text-neutral-900">kroma</span>
+            <span className="text-lg font-semibold tracking-[-0.03em] text-neutral-900">Kromatik</span>
           </Link>
           <p className="mt-3 text-sm text-neutral-500">
-            Photobooth web gratis untuk momen solo maupun berdua jarak jauh.
+            Photobooth web gratis untuk momen solo maupun berdua jarak jauh
           </p>
         </div>
         <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-neutral-600">
@@ -33,8 +33,8 @@ export function SiteFooter() {
       </div>
       <div className="border-t border-neutral-200">
         <div className="container-page flex flex-col gap-2 py-5 text-xs text-neutral-500 sm:flex-row sm:items-center sm:justify-between">
-          <p>© {new Date().getFullYear()} Kroma. Gratis, tanpa login.</p>
-          <p>Hasil single tersimpan lokal; unggah hanya saat kamu membagikan link privat.</p>
+          <p>© {new Date().getFullYear()} Kromatik. Gratis, tanpa login</p>
+          <p>Hasil single tersimpan lokal; unggah hanya saat kamu membagikan link privat</p>
         </div>
       </div>
     </footer>

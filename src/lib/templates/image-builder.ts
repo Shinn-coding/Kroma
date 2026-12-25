@@ -63,7 +63,7 @@ const PALETTES = {
 export async function inspectImage(source: Buffer): Promise<ImageInfo> {
   const metadata = await sharp(source, { limitInputPixels: MAX_INPUT_PIXELS }).metadata();
   if (!metadata.width || !metadata.height || !metadata.format) {
-    throw new TemplateBuildError("Gambar tidak memiliki ukuran yang valid.");
+    throw new TemplateBuildError("Gambar tidak memiliki ukuran yang valid");
   }
   return { width: metadata.width, height: metadata.height, format: metadata.format };
 }
@@ -316,7 +316,7 @@ async function buildPlaceholderMasks(
 ): Promise<Record<string, Buffer>> {
   if (components.length !== slots.length) {
     throw new TemplateBuildError(
-      `Jumlah area placeholder abu-abu (${components.length}) harus sama dengan jumlah slot (${slots.length}).`,
+      `Jumlah area placeholder abu-abu (${components.length}) harus sama dengan jumlah slot (${slots.length})`,
     );
   }
 
@@ -341,7 +341,7 @@ async function buildPlaceholderMasks(
         best = index;
       }
     }
-    if (best < 0) throw new TemplateBuildError("Gagal mencocokkan placeholder dengan slot.");
+    if (best < 0) throw new TemplateBuildError("Gagal mencocokkan placeholder dengan slot");
     used.add(best);
 
     const { filled, width, height } = fillHolesAndDilate(components[best], MASK_DILATE_PX);
@@ -397,7 +397,7 @@ async function applyAlphaMask(layerPng: Buffer, maskPng: Buffer): Promise<Buffer
   const layer = await sharp(layerPng).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
   const mask = await sharp(maskPng).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
   if (layer.info.width !== mask.info.width || layer.info.height !== mask.info.height) {
-    throw new TemplateBuildError("Ukuran layer thumbnail dan mask tidak sama.");
+    throw new TemplateBuildError("Ukuran layer thumbnail dan mask tidak sama");
   }
   const output = Buffer.from(layer.data);
   for (let i = 0; i < layer.info.width * layer.info.height; i += 1) {

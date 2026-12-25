@@ -10,16 +10,16 @@ export interface CameraErrorInfo {
 export function describeCameraError(error: unknown): CameraErrorInfo {
   const name = typeof error === "object" && error && "name" in error ? String((error as { name: unknown }).name) : "";
   const baseTips = [
-    "Klik ikon gembok atau kamera di address bar, lalu izinkan akses kamera untuk situs ini.",
-    "Muat ulang halaman setelah mengubah izin kamera.",
-    "Di ponsel, buka Setelan browser lalu aktifkan izin kamera untuk situs ini.",
+    "Klik ikon gembok atau kamera di address bar, lalu izinkan akses kamera untuk situs ini",
+    "Muat ulang halaman setelah mengubah izin kamera",
+    "Di ponsel, buka Setelan browser lalu aktifkan izin kamera untuk situs ini",
   ];
 
   if (name === "NotAllowedError" || name === "PermissionDeniedError" || name === "SecurityError") {
     return {
       code: "denied",
       title: "Kamera tidak tersedia",
-      message: "Izin kamera ditolak atau diblokir oleh browser.",
+      message: "Izin kamera ditolak atau diblokir oleh browser",
       tips: baseTips,
     };
   }
@@ -27,10 +27,10 @@ export function describeCameraError(error: unknown): CameraErrorInfo {
     return {
       code: "not-found",
       title: "Kamera tidak tersedia",
-      message: "Perangkat kamera tidak ditemukan di perangkat ini.",
+      message: "Perangkat kamera tidak ditemukan di perangkat ini",
       tips: [
-        "Pastikan perangkat punya kamera yang berfungsi.",
-        "Coba buka dari ponsel atau colokkan webcam eksternal.",
+        "Pastikan perangkat punya kamera yang berfungsi",
+        "Coba buka dari ponsel atau colokkan webcam eksternal",
         ...baseTips.slice(0, 2),
       ],
     };
@@ -39,10 +39,10 @@ export function describeCameraError(error: unknown): CameraErrorInfo {
     return {
       code: "in-use",
       title: "Kamera tidak tersedia",
-      message: "Kamera sedang dipakai aplikasi lain atau tidak bisa diakses.",
+      message: "Kamera sedang dipakai aplikasi lain atau tidak bisa diakses",
       tips: [
-        "Tutup aplikasi lain yang memakai kamera (video call, kamera bawaan, atau tab lain).",
-        "Coba muat ulang halaman ini.",
+        "Tutup aplikasi lain yang memakai kamera (video call, kamera bawaan, atau tab lain)",
+        "Coba muat ulang halaman ini",
         ...baseTips.slice(0, 2),
       ],
     };
@@ -51,22 +51,22 @@ export function describeCameraError(error: unknown): CameraErrorInfo {
     return {
       code: "unsupported",
       title: "Kamera tidak tersedia",
-      message: "Kamera tidak mendukung mode yang diminta.",
-      tips: ["Coba ganti kamera depan/belakang.", "Muat ulang halaman lalu izinkan kamera."],
+      message: "Kamera tidak mendukung mode yang diminta",
+      tips: ["Coba ganti kamera depan/belakang", "Muat ulang halaman lalu izinkan kamera"],
     };
   }
   if (name === "UnsupportedError") {
     return {
       code: "unsupported",
       title: "Kamera tidak tersedia",
-      message: "Browser ini belum mendukung akses kamera. Buka lewat Chrome, Safari, atau Edge terbaru.",
-      tips: ["Buka halaman lewat HTTPS atau localhost.", ...baseTips.slice(0, 2)],
+      message: "Browser ini belum mendukung akses kamera. Buka lewat Chrome, Safari, atau Edge terbaru",
+      tips: ["Buka halaman lewat HTTPS atau localhost", ...baseTips.slice(0, 2)],
     };
   }
   return {
     code: "unknown",
     title: "Kamera tidak tersedia",
-    message: "Kamera tidak dapat diakses saat ini.",
+    message: "Kamera tidak dapat diakses saat ini",
     tips: baseTips,
   };
 }

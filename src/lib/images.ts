@@ -52,15 +52,15 @@ export function isFileValue(value: unknown): value is File {
 }
 
 export async function validateImageFile(file: File): Promise<ValidatedImage> {
-  if (file.size <= 0) throw new ImageValidationError("File gambar kosong.");
+  if (file.size <= 0) throw new ImageValidationError("File gambar kosong");
   if (file.size > MAX_IMAGE_BYTES) {
-    throw new ImageValidationError("Ukuran gambar terlalu besar (maksimal 10 MB).");
+    throw new ImageValidationError("Ukuran gambar terlalu besar (maksimal 10 MB)");
   }
 
   const bytes = Buffer.from(await file.arrayBuffer());
   const mime = detectImageMime(bytes);
   if (!mime) {
-    throw new ImageValidationError("Format gambar tidak didukung. Gunakan JPG, PNG, atau WebP.");
+    throw new ImageValidationError("Format gambar tidak didukung. Gunakan JPG, PNG, atau WebP");
   }
 
   return {

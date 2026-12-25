@@ -17,9 +17,9 @@ const RESULT_TTL_DAYS = 7;
 
 export async function createResultFromFile(templateSlug: string, file: File, mode: TemplateMode = "single") {
   const template = await findActiveTemplate(templateSlug);
-  if (!template) throw new AppError("Template tidak ditemukan.", 404, "TEMPLATE_NOT_FOUND");
+  if (!template) throw new AppError("Template tidak ditemukan", 404, "TEMPLATE_NOT_FOUND");
   if (!isTemplateAvailable(template, mode)) {
-    throw new AppError("Template ini tidak mendukung mode yang dipilih.", 400, "WRONG_TEMPLATE_MODE");
+    throw new AppError("Template ini tidak mendukung mode yang dipilih", 400, "WRONG_TEMPLATE_MODE");
   }
 
   let image;
@@ -49,11 +49,11 @@ export async function createResultFromFile(templateSlug: string, file: File, mod
 
 export async function revokeResult(slug: string, ownerToken: string) {
   if (!/^[A-Za-z0-9_-]{8,32}$/.test(slug) || !ownerToken) {
-    throw new AppError("Hasil atau token tidak valid.", 400, "INVALID_REVOKE");
+    throw new AppError("Hasil atau token tidak valid", 400, "INVALID_REVOKE");
   }
   const row = await findPhotoResultBySlug(slug);
   if (!row || !row.owner_token_hash || row.owner_token_hash !== hashToken(ownerToken)) {
-    throw new AppError("Hasil tidak ditemukan atau token tidak valid.", 404, "RESULT_NOT_FOUND");
+    throw new AppError("Hasil tidak ditemukan atau token tidak valid", 404, "RESULT_NOT_FOUND");
   }
   await removeResultObject(row.image_path);
   await deletePhotoResultRow(slug);
@@ -65,7 +65,7 @@ export async function getResultPageData(slug: string) {
   const view = await findPublicResultView(slug);
   if (!view) return null;
   const template = await findActiveTemplate(view.templateSlug);
-  return { ...view, templateName: template?.name ?? "Kroma", templateMode: template?.mode ?? "single" };
+  return { ...view, templateName: template?.name ?? "Kromatik", templateMode: template?.mode ?? "single" };
 }
 
 export async function cleanupExpiredResults() {

@@ -31,7 +31,7 @@ export function ComposePreview({ template, single, duo, mode, filter, className 
         const target = canvasRef.current;
         if (!target) return;
         const ctx = target.getContext("2d");
-        if (!ctx) throw new Error("Canvas tidak didukung browser ini.");
+        if (!ctx) throw new Error("Canvas tidak didukung browser ini");
         target.width = template.canvasWidth;
         target.height = template.canvasHeight;
         ctx.clearRect(0, 0, target.width, target.height);
@@ -41,7 +41,7 @@ export function ComposePreview({ template, single, duo, mode, filter, className 
       .catch(() => {
         if (cancelled) return;
         setLoading(false);
-        setError("Pratinjau hasil gagal dimuat. Coba ulangi sesi.");
+        setError("Pratinjau hasil gagal dimuat. Coba ulangi sesi");
       });
 
     return () => {

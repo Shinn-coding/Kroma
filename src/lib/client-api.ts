@@ -21,7 +21,7 @@ async function parseResponse<T>(response: Response): Promise<T> {
   if (!response.ok) {
     const data = payload as { error?: string; code?: string } | null;
     throw new ApiClientError(
-      data?.error ?? "Permintaan gagal. Coba lagi sebentar lagi.",
+      data?.error ?? "Permintaan gagal. Coba lagi sebentar lagi",
       response.status,
       data?.code ?? "REQUEST_FAILED",
     );
@@ -34,7 +34,7 @@ async function safeFetch(url: string, init: RequestInit): Promise<Response> {
   try {
     return await fetch(url, init);
   } catch {
-    throw new ApiClientError("Tidak bisa terhubung ke server. Periksa koneksi internetmu.", 0, "NETWORK_ERROR");
+    throw new ApiClientError("Tidak bisa terhubung ke server. Periksa koneksi internetmu", 0, "NETWORK_ERROR");
   }
 }
 

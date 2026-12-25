@@ -1,4 +1,4 @@
--- Kroma: kolom pemrosesan template admin + bucket aset template online.
+-- Kromatik: kolom pemrosesan template admin + bucket aset template online.
 alter table public.templates
   add column if not exists source_path text,
   add column if not exists mask_mode text,

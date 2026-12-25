@@ -32,7 +32,7 @@ export async function createDuoRoom(code: string, templateSlug: string, hostToke
 
   if (error || !data) {
     console.error("Gagal membuat duo room:", error?.message);
-    throw new AppError("Gagal membuat room duo. Coba lagi.", 502, "ROOM_CREATE_FAILED");
+    throw new AppError("Gagal membuat room duo. Coba lagi", 502, "ROOM_CREATE_FAILED");
   }
   return data as DuoRoomRow;
 }
@@ -42,7 +42,7 @@ export async function findDuoRoomByCode(code: string): Promise<DuoRoomRow | null
   const { data, error } = await supabase.from("duo_rooms").select("*").eq("code", code).maybeSingle();
   if (error) {
     console.error("Gagal membaca duo room:", error.message);
-    throw new AppError("Gagal membaca room duo.", 502, "DB_READ_FAILED");
+    throw new AppError("Gagal membaca room duo", 502, "DB_READ_FAILED");
   }
   return (data as DuoRoomRow | null) ?? null;
 }
@@ -58,14 +58,14 @@ export async function uploadDuoRawShot(
   const supabase = requireSupabase(getSupabaseAdmin());
   const path = `${roomId}/${participant}-${momentIndex}.${ext}`;
   const { error } = await supabase.storage.from("duo-raw").upload(path, bytes, { contentType: mime, upsert: true });
-  if (error) throw new AppError("Gagal mengunggah foto.", 502, "RAW_UPLOAD_FAILED");
+  if (error) throw new AppError("Gagal mengunggah foto", 502, "RAW_UPLOAD_FAILED");
   return path;
 }
 
 export async function insertDuoShots(rows: Array<{ room_id: string; participant: "b"; shot_index: number; image_path: string }>) {
   const supabase = requireSupabase(getSupabaseAdmin());
   const { error } = await supabase.from("duo_shots").insert(rows);
-  if (error) throw new AppError("Gagal menyimpan data jepretan.", 502, "SHOT_INSERT_FAILED");
+  if (error) throw new AppError("Gagal menyimpan data jepretan", 502, "SHOT_INSERT_FAILED");
 }
 
 export async function findDuoShots(roomId: string): Promise<DuoShotRow[]> {
@@ -75,7 +75,7 @@ export async function findDuoShots(roomId: string): Promise<DuoShotRow[]> {
     .select("*")
     .eq("room_id", roomId)
     .order("shot_index", { ascending: true });
-  if (error) throw new AppError("Gagal membaca jepretan room.", 502, "DB_READ_FAILED");
+  if (error) throw new AppError("Gagal membaca jepretan room", 502, "DB_READ_FAILED");
   return (data as DuoShotRow[]) ?? [];
 }
 
@@ -83,7 +83,7 @@ export async function createSignedRawUrls(paths: string[]): Promise<string[]> {
   if (paths.length === 0) return [];
   const supabase = requireSupabase(getSupabaseAdmin());
   const { data, error } = await supabase.storage.from("duo-raw").createSignedUrls(paths, 60 * 30);
-  if (error || !data) throw new AppError("Gagal menyiapkan akses foto sementara.", 502, "SIGN_FAILED");
+  if (error || !data) throw new AppError("Gagal menyiapkan akses foto sementara", 502, "SIGN_FAILED");
   const byPath = new Map(data.map((item) => [item.path, item.signedUrl]));
   return paths.map((path) => byPath.get(path) ?? "");
 }
@@ -119,7 +119,7 @@ export async function findExpiredDuoRooms(limit = 50): Promise<DuoRoomRow[]> {
 
   if (error) {
     console.error("Gagal mencari room kedaluwarsa:", error.message);
-    throw new AppError("Gagal mencari room kedaluwarsa.", 502, "DB_READ_FAILED");
+    throw new AppError("Gagal mencari room kedaluwarsa", 502, "DB_READ_FAILED");
   }
   return (data as DuoRoomRow[]) ?? [];
 }

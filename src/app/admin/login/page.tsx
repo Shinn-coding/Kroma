@@ -23,9 +23,9 @@ export default async function AdminLoginPage({
   const configured = isSupabaseAuthConfigured();
   const initialError =
     params.error === "config"
-      ? "Admin belum aktif karena konfigurasi Supabase belum lengkap."
+      ? "Admin belum aktif karena konfigurasi Supabase belum lengkap"
       : params.next && !params.next.startsWith("/admin")
-        ? "Tujuan setelah login tidak valid."
+        ? "Tujuan setelah login tidak valid"
         : null;
 
   return (
@@ -43,7 +43,7 @@ export default async function AdminLoginPage({
             Masuk panel admin
           </h1>
           <p className="mt-2 text-sm leading-6 text-neutral-500">
-            Panel ini hanya untuk admin Kroma. Pengguna publik tidak membutuhkan akun.
+            Panel ini hanya untuk admin Kromatik. Pengguna publik tidak membutuhkan akun
           </p>
           <div className="mt-5">
             {configured ? (
@@ -55,7 +55,7 @@ export default async function AdminLoginPage({
                   Isi environment berikut di server/Vercel:{" "}
                   <code>NEXT_PUBLIC_SUPABASE_URL</code>, <code>NEXT_PUBLIC_SUPABASE_ANON_KEY</code>,{" "}
                   <code>SUPABASE_SERVICE_ROLE_KEY</code>, dan <code>ADMIN_EMAILS</code>. Lalu jalankan{" "}
-                  <code>npm run db:migrate</code> dan buat user admin di Supabase Auth.
+                  <code>npm run db:migrate</code> dan buat user admin di Supabase Auth
                 </p>
               </div>
             )}

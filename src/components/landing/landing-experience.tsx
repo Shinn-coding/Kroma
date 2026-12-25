@@ -28,23 +28,23 @@ type Filter = "all" | "single" | "duo";
 const workflow = [
   {
     title: "Pilih template",
-    body: "Tentukan bingkai, rasio, dan jumlah slot foto yang kamu mau.",
+    body: "Tentukan bingkai, rasio, dan jumlah slot foto yang kamu mau",
   },
   {
     title: "Jepret dari kamera",
-    body: "Izinkan kamera, ikuti hitungan mundur, lalu ulangi satu jepretan kalau perlu.",
+    body: "Izinkan kamera, ikuti hitungan mundur, lalu ulangi satu jepretan kalau perlu",
   },
   {
     title: "Bagikan atau unduh",
-    body: "Hasil otomatis tersimpan di perangkatmu. Pilih filter instan, unduh, atau buat link privat secara eksplisit.",
+    body: "Hasil otomatis tersimpan di perangkatmu. Pilih filter instan, unduh, atau buat link privat secara eksplisit",
   },
 ];
 
 const duoSteps = [
-  "Kamu jepret momenmu dulu—fotomu tetap di perangkatmu.",
-  "Salin link room dan kirim ke pasangan.",
-  "Dia jepret lalu unggah fotonya ke room kapan pun siap.",
-  "Kamu susun hasil dengan filter instan di perangkatmu, lalu bagikan manual bila mau.",
+  "Kamu jepret momenmu dulu—fotomu tetap di perangkatmu",
+  "Salin link room dan kirim ke pasangan",
+  "Dia jepret lalu unggah fotonya ke room kapan pun siap",
+  "Kamu susun hasil dengan filter instan di perangkatmu, lalu bagikan manual bila mau",
 ];
 
 export function LandingExperience({ templates }: { templates: Template[] }) {
@@ -154,12 +154,12 @@ export function LandingExperience({ templates }: { templates: Template[] }) {
                 <span className="hero-line-inner block">Photobooth gratis,</span>
               </span>
               <span className="block overflow-hidden pb-1">
-                <span className="hero-line-inner block">langsung dari browser.</span>
+                <span className="hero-line-inner block">langsung dari browser</span>
               </span>
             </h1>
             <p className="hero-fade mt-5 max-w-lg text-base leading-7 text-neutral-500 sm:text-lg">
               Pilih template, jepret dari kamera, pilih filter instan, lalu unduh atau bagikan link privat. Hasilmu
-              tersimpan di perangkatmu, bukan diunggah otomatis.
+              tersimpan di perangkatmu, bukan diunggah otomatis
             </p>
             <div className="hero-fade mt-7 flex flex-col gap-3 sm:flex-row">
               <Link href="#template" className="btn btn-primary">
@@ -248,10 +248,10 @@ export function LandingExperience({ templates }: { templates: Template[] }) {
           <div className="lg:col-span-5">
             <p className="section-kicker">Cara kerja</p>
             <h2 className="mt-3 max-w-md font-heading text-[30px] font-semibold leading-tight tracking-[-0.03em] text-neutral-900 sm:text-[38px]">
-              Tiga langkah, selesai di bawah dua menit.
+              Tiga langkah, selesai di bawah dua menit
             </h2>
             <p className="mt-4 max-w-md text-neutral-500">
-              Tidak perlu install apa pun. Semua berjalan dari browser, termasuk saat mau mengulang jepretan.
+              Tidak perlu install apa pun. Semua berjalan dari browser, termasuk saat mau mengulang jepretan
             </p>
 
             <div className="mt-8 grid gap-3" role="tablist" aria-label="Langkah cara kerja" aria-orientation="vertical">
@@ -337,11 +337,11 @@ export function LandingExperience({ templates }: { templates: Template[] }) {
                     </div>
                     <div className="my-5">
                       <h3 className="font-heading text-2xl font-semibold tracking-[-0.02em] text-neutral-900">
-                        Pilih bingkai yang paling kamu suka.
+                        Pilih bingkai yang paling kamu suka
                       </h3>
                       <p className="mt-2 max-w-md text-sm text-neutral-500">
                         Setiap template punya rasio, jumlah slot, dan overlay sendiri. Template solo-duo bisa dipakai
-                        sendiri atau berdua jarak jauh.
+                        sendiri atau berdua jarak jauh
                       </p>
                     </div>
                     <div className="grid grid-cols-3 gap-3">
@@ -376,11 +376,11 @@ export function LandingExperience({ templates }: { templates: Template[] }) {
                       </div>
                       <div className="w-full max-w-[240px] space-y-3">
                         <p className="font-heading text-2xl font-semibold leading-tight">
-                          Siap? Lihat kamera dan ikuti hitungan.
+                          Siap? Lihat kamera dan ikuti hitungan
                         </p>
                         <div className="space-y-1.5 text-sm text-primary-200">
-                          <p>Hitungan mundur muncul di layar.</p>
-                          <p>Satu jepretan bisa diulang tanpa mulai dari awal.</p>
+                          <p>Hitungan mundur muncul di layar</p>
+                          <p>Satu jepretan bisa diulang tanpa mulai dari awal</p>
                         </div>
                       </div>
                     </div>
@@ -388,7 +388,7 @@ export function LandingExperience({ templates }: { templates: Template[] }) {
                       <span>Kamera depan / belakang</span>
                       <span className="inline-flex items-center gap-1.5 text-on-primary">
                         <Camera size={15} aria-hidden="true" />
-                        Kroma
+                        Kromatik
                       </span>
                     </div>
                   </div>
@@ -410,15 +410,15 @@ export function LandingExperience({ templates }: { templates: Template[] }) {
                       </div>
                       <div className="flex-1">
                         <h3 className="font-heading text-2xl font-semibold tracking-[-0.02em] text-neutral-900">
-                          Hasil siap dibagikan.
+                          Hasil siap dibagikan
                         </h3>
                         <p className="mt-2 text-sm leading-6 text-neutral-500">
                           Hasil tersimpan lokal di perangkatmu. Pilih filter instan, unduh file fotonya, atau buat link
-                          privat secara eksplisit agar orang lain bisa melihat hasil yang sama.
+                          privat secara eksplisit agar orang lain bisa melihat hasil yang sama
                         </p>
                         <div className="mt-5 flex items-center gap-2 rounded-base border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm text-neutral-600">
                           <Link2 size={16} aria-hidden="true" />
-                          <span className="flex-1 truncate">kroma.app/r/momen-kamu</span>
+                          <span className="flex-1 truncate">kromatik.app/r/momen-kamu</span>
                           <span className="grid size-7 place-items-center rounded-base bg-primary-500 text-on-primary">
                             <Copy size={14} aria-hidden="true" />
                           </span>
@@ -444,11 +444,11 @@ export function LandingExperience({ templates }: { templates: Template[] }) {
             <div data-reveal className="max-w-xl">
               <p className="section-kicker">Galeri template</p>
               <h2 className="mt-3 font-heading text-[30px] font-semibold leading-tight tracking-[-0.03em] text-neutral-900 sm:text-[38px]">
-                Pilih bingkai favoritmu.
+                Pilih bingkai favoritmu
               </h2>
               <p className="mt-3 text-neutral-500">
                 Template solo untuk dipakai sendiri, template duo untuk momen berdua jarak jauh, dan template solo-duo
-                yang bisa dipakai keduanya.
+                yang bisa dipakai keduanya
               </p>
             </div>
             <div data-reveal className="flex flex-wrap gap-2" role="group" aria-label="Filter template">
@@ -474,7 +474,7 @@ export function LandingExperience({ templates }: { templates: Template[] }) {
 
           {filtered.length === 0 ? (
             <div className="mt-10 rounded-base border border-dashed border-neutral-300 p-10 text-center">
-              <p className="font-medium text-neutral-900">Belum ada template untuk filter ini.</p>
+              <p className="font-medium text-neutral-900">Belum ada template untuk filter ini</p>
               <button type="button" className="btn btn-secondary mt-4" onClick={() => setFilter("all")}>
                 Lihat semua template
               </button>
@@ -541,12 +541,12 @@ export function LandingExperience({ templates }: { templates: Template[] }) {
               Mode duo LDR
             </span>
             <h2 className="mt-5 max-w-lg font-heading text-[30px] font-semibold leading-tight tracking-[-0.03em] text-neutral-900 sm:text-[38px]">
-              Beda kota? Tetap bisa foto bareng.
+              Beda kota? Tetap bisa foto bareng
             </h2>
             <p className="mt-4 max-w-lg text-neutral-500">
               Kamu dan pasangan tidak perlu berada di depan kamera yang sama. Kamu memegang jepretanmu dan menyusun
               hasil akhir di perangkatmu; pasangan hanya mengunggah fotonya ke room. Hasil tidak otomatis terkirim ke
-              siapa pun.
+              siapa pun
             </p>
             <ol className="mt-7 grid gap-3 sm:grid-cols-2">
               {duoSteps.map((item, index) => (
@@ -601,7 +601,7 @@ export function LandingExperience({ templates }: { templates: Template[] }) {
               </div>
             )}
             <p className="absolute -bottom-1 left-1/2 -translate-x-1/2 whitespace-nowrap text-xs text-neutral-500">
-              Dua orang, dua kamera, satu hasil di perangkat A.
+              Dua orang, dua kamera, satu hasil di perangkat A
             </p>
           </div>
         </div>
@@ -613,9 +613,9 @@ export function LandingExperience({ templates }: { templates: Template[] }) {
           <div data-reveal className="flex flex-col items-start justify-between gap-6 rounded-[24px] border border-neutral-200 bg-neutral-50 p-7 sm:p-10 lg:flex-row lg:items-center">
             <div>
               <h2 className="max-w-xl font-heading text-[28px] font-semibold leading-tight tracking-[-0.03em] text-neutral-900 sm:text-[36px]">
-                Momennya sekarang, bingkainya tinggal dipilih.
+                Momennya sekarang, bingkainya tinggal dipilih
               </h2>
-              <p className="mt-3 max-w-lg text-neutral-500">Mulai dari template mana pun. Tanpa daftar akun, tanpa biaya.</p>
+              <p className="mt-3 max-w-lg text-neutral-500">Mulai dari template mana pun. Tanpa daftar akun, tanpa biaya</p>
             </div>
             <div className="flex flex-col gap-3 sm:flex-row">
               <Link href="#template" className="btn btn-primary">

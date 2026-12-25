@@ -11,7 +11,7 @@ const fieldsSchema = z.object({
     .trim()
     .min(1)
     .max(64)
-    .regex(/^[a-z0-9-]+$/, "Slug template tidak valid."),
+    .regex(/^[a-z0-9-]+$/, "Slug template tidak valid"),
 });
 
 export async function POST(request: Request) {
@@ -26,11 +26,11 @@ export async function POST(request: Request) {
         payload = { templateSlug: form.get("templateSlug") };
       }
     } catch {
-      throw new AppError("Format request tidak valid.", 400, "INVALID_FORM");
+      throw new AppError("Format request tidak valid", 400, "INVALID_FORM");
     }
 
     const parsed = fieldsSchema.safeParse(payload);
-    if (!parsed.success) throw new AppError("Template tidak valid.", 400, "INVALID_TEMPLATE");
+    if (!parsed.success) throw new AppError("Template tidak valid", 400, "INVALID_TEMPLATE");
 
     const room = await createDuoRoomFromTemplate(parsed.data.templateSlug);
     return NextResponse.json(

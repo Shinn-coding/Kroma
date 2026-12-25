@@ -1,4 +1,4 @@
-# Kroma — Photobooth web gratis
+# Kromatik — Photobooth web gratis
 
 Photobooth berbasis browser untuk foto solo maupun duo LDR. Pengguna memilih template, memberi izin kamera, memotret beberapa slot dengan hitungan mundur, memilih filter instan, lalu mengunduh hasil atau membuat link privat secara eksplisit. Tanpa login: hasil single tersimpan otomatis di perangkat (IndexedDB), dan tidak ada foto yang diunggah otomatis ke server.
 

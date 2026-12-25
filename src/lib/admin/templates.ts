@@ -44,7 +44,7 @@ interface TemplateDbRow extends TemplateRow {
 
 function dbError(context: string, error: { message?: string } | null): AppError {
   console.error(`${context}:`, error?.message ?? "unknown error");
-  return new AppError(`${context}. Coba lagi sebentar lagi.`, 500, "DATABASE_ERROR");
+  return new AppError(`${context}. Coba lagi sebentar lagi`, 500, "DATABASE_ERROR");
 }
 
 function parseSlots(raw: unknown): TemplateSlot[] {
@@ -101,10 +101,10 @@ async function getTemplateRow(supabase: SupabaseClient, slug: string): Promise<T
 
 async function ensureSlugAvailable(supabase: SupabaseClient, slug: string): Promise<void> {
   if (getBuiltinTemplate(slug)) {
-    throw new AppError(`Slug "${slug}" sudah dipakai template bawaan.`, 409, "SLUG_TAKEN");
+    throw new AppError(`Slug "${slug}" sudah dipakai template bawaan`, 409, "SLUG_TAKEN");
   }
   const existing = await getTemplateRow(supabase, slug);
-  if (existing) throw new AppError(`Slug "${slug}" sudah dipakai.`, 409, "SLUG_TAKEN");
+  if (existing) throw new AppError(`Slug "${slug}" sudah dipakai`, 409, "SLUG_TAKEN");
 }
 
 async function nextSortOrder(supabase: SupabaseClient): Promise<number> {
@@ -124,7 +124,7 @@ async function nextSortOrder(supabase: SupabaseClient): Promise<number> {
 async function downloadSource(supabase: SupabaseClient, path: string): Promise<Buffer> {
   const { data, error } = await supabase.storage.from(TEMPLATE_SOURCES_BUCKET).download(path);
   if (error || !data) {
-    throw new AppError("File gambar sumber tidak ditemukan di storage. Upload ulang template.", 409, "SOURCE_MISSING");
+    throw new AppError("File gambar sumber tidak ditemukan di storage. Upload ulang template", 409, "SOURCE_MISSING");
   }
   return Buffer.from(await data.arrayBuffer());
 }
@@ -142,7 +142,7 @@ async function uploadAsset(
   });
   if (error) {
     console.error("Gagal upload aset template:", error.message);
-    throw new AppError("Gagal mengunggah aset template ke Supabase Storage.", 500, "STORAGE_ERROR");
+    throw new AppError("Gagal mengunggah aset template ke Supabase Storage", 500, "STORAGE_ERROR");
   }
 }
 
@@ -213,7 +213,7 @@ function newAssetDir(slug: string, version: number): string {
 function toBuildError(error: unknown): AppError {
   if (error instanceof TemplateBuildError) return new AppError(error.message, 400, "INVALID_IMAGE");
   console.error("Template build failed:", error);
-  return new AppError("Gagal memproses gambar template.", 500, "ASSET_BUILD_FAILED");
+  return new AppError("Gagal memproses gambar template", 500, "ASSET_BUILD_FAILED");
 }
 
 export async function initTemplateUpload(
@@ -230,7 +230,7 @@ export async function initTemplateUpload(
     .createSignedUploadUrl(path, { upsert: false });
   if (error || !data) {
     console.error("Gagal membuat signed upload URL:", error?.message ?? "unknown");
-    throw new AppError("Gagal menyiapkan upload gambar ke Supabase Storage.", 500, "STORAGE_ERROR");
+    throw new AppError("Gagal menyiapkan upload gambar ke Supabase Storage", 500, "STORAGE_ERROR");
   }
   return { path, token: data.token };
 }
@@ -283,18 +283,18 @@ async function finalizeTemplateUploadValidated(
 
   const ext = input.sourcePath.split(".").pop() ?? "";
   const expectedMime = mimeForExtension(ext);
-  if (!expectedMime) throw new AppError("Ekstensi gambar sumber tidak didukung.", 400, "INVALID_SOURCE");
+  if (!expectedMime) throw new AppError("Ekstensi gambar sumber tidak didukung", 400, "INVALID_SOURCE");
 
   const original = await downloadSource(supabase, input.sourcePath);
   if (original.length > MAX_UPLOAD_BYTES) {
-    throw new AppError("Ukuran gambar maksimal 10 MB.", 400, "INVALID_IMAGE");
+    throw new AppError("Ukuran gambar maksimal 10 MB", 400, "INVALID_IMAGE");
   }
   const detected = detectImageMime(original);
   if (!detected) {
-    throw new AppError("Format gambar tidak didukung. Gunakan JPG, PNG, atau WebP.", 400, "INVALID_IMAGE");
+    throw new AppError("Format gambar tidak didukung. Gunakan JPG, PNG, atau WebP", 400, "INVALID_IMAGE");
   }
   if (detected !== expectedMime) {
-    throw new AppError("Isi file gambar tidak sesuai dengan tipe file.", 400, "INVALID_IMAGE");
+    throw new AppError("Isi file gambar tidak sesuai dengan tipe file", 400, "INVALID_IMAGE");
   }
 
   let normalized: Awaited<ReturnType<typeof normalizeSourceImage>>;
@@ -310,7 +310,7 @@ async function finalizeTemplateUploadValidated(
     .upload(input.sourcePath, normalized.buffer, { contentType: normalized.mime, upsert: true });
   if (reuploadError) {
     console.error("Gagal menyimpan sumber ternormalisasi:", reuploadError.message);
-    throw new AppError("Gagal menyimpan gambar sumber.", 500, "STORAGE_ERROR");
+    throw new AppError("Gagal menyimpan gambar sumber", 500, "STORAGE_ERROR");
   }
 
   const canvasWidth = 1080;
@@ -405,7 +405,7 @@ async function finalizeTemplateUploadValidated(
     const { data, error } = await supabase.from("templates").insert(row).select("*").single();
     if (error || !data) {
       if (error?.code === "23505") {
-        throw new AppError(`Slug "${slug}" sudah dipakai.`, 409, "SLUG_TAKEN");
+        throw new AppError(`Slug "${slug}" sudah dipakai`, 409, "SLUG_TAKEN");
       }
       throw dbError("Gagal menyimpan template baru", error);
     }
@@ -446,7 +446,7 @@ export async function updateTemplateCalibration(
 ): Promise<AdminTemplate> {
   const input = parseOrThrow(calibrationSchema, rawInput, "INVALID_CONFIG");
   const existing = await getTemplateRow(supabase, slug);
-  if (!existing) throw new AppError("Template tidak ditemukan.", 404, "TEMPLATE_NOT_FOUND");
+  if (!existing) throw new AppError("Template tidak ditemukan", 404, "TEMPLATE_NOT_FOUND");
   const oldAssetUrls = templateAssetUrls(existing);
 
   const compatibility: TemplateCompatibility =
@@ -599,10 +599,10 @@ export async function deleteTemplatePermanently(
   confirm: unknown,
 ): Promise<{ ok: true; slug: string }> {
   if (typeof confirm !== "string" || confirm !== slug) {
-    throw new AppError("Konfirmasi slug tidak cocok. Template tidak dihapus.", 400, "CONFIRM_MISMATCH");
+    throw new AppError("Konfirmasi slug tidak cocok. Template tidak dihapus", 400, "CONFIRM_MISMATCH");
   }
   const existing = await getTemplateRow(supabase, slug);
-  if (!existing) throw new AppError("Template tidak ditemukan.", 404, "TEMPLATE_NOT_FOUND");
+  if (!existing) throw new AppError("Template tidak ditemukan", 404, "TEMPLATE_NOT_FOUND");
 
   const [results, rooms] = await Promise.all([
     supabase.from("photo_results").select("slug", { count: "exact", head: true }).eq("template_slug", slug),
@@ -613,7 +613,7 @@ export async function deleteTemplatePermanently(
   }
   if ((results.count ?? 0) > 0 || (rooms.count ?? 0) > 0) {
     throw new AppError(
-      "Template masih dipakai oleh hasil foto atau room duo. Hapus permanen ditolak agar data pengguna tidak ikut hilang.",
+      "Template masih dipakai oleh hasil foto atau room duo. Hapus permanen ditolak agar data pengguna tidak ikut hilang",
       409,
       "TEMPLATE_IN_USE",
     );
@@ -622,7 +622,7 @@ export async function deleteTemplatePermanently(
   const { error } = await supabase.from("templates").delete().eq("slug", slug);
   if (error) {
     if (error.code === "23503") {
-      throw new AppError("Template masih direferensikan data lain sehingga tidak bisa dihapus.", 409, "TEMPLATE_IN_USE");
+      throw new AppError("Template masih direferensikan data lain sehingga tidak bisa dihapus", 409, "TEMPLATE_IN_USE");
     }
     throw dbError("Gagal menghapus template", error);
   }

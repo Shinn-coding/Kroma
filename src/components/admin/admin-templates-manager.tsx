@@ -76,7 +76,7 @@ export function AdminTemplatesManager() {
       const data = await getJson<{ templates: AdminTemplate[] }>("/api/admin/templates");
       setTemplates(data.templates);
     } catch (error) {
-      setLoadError(error instanceof ApiClientError ? error.message : "Gagal memuat daftar template.");
+      setLoadError(error instanceof ApiClientError ? error.message : "Gagal memuat daftar template");
     } finally {
       setLoading(false);
     }
@@ -109,42 +109,42 @@ export function AdminTemplatesManager() {
     setMessage(null);
 
     if (!file) {
-      setUploadError("Pilih gambar template terlebih dahulu.");
+      setUploadError("Pilih gambar template terlebih dahulu");
       return;
     }
     if (!ALLOWED_MIME.has(file.type)) {
-      setUploadError("Format gambar harus JPG, PNG, atau WebP.");
+      setUploadError("Format gambar harus JPG, PNG, atau WebP");
       return;
     }
     if (file.size > MAX_UPLOAD_BYTES) {
-      setUploadError("Ukuran gambar maksimal 10 MB.");
+      setUploadError("Ukuran gambar maksimal 10 MB");
       return;
     }
     const cleanName = name.trim();
     const cleanCategory = category.trim();
     const cleanSlug = slug.trim().toLowerCase();
     if (!cleanName) {
-      setUploadError("Nama template wajib diisi.");
+      setUploadError("Nama template wajib diisi");
       return;
     }
     if (!cleanCategory) {
-      setUploadError("Kategori wajib diisi.");
+      setUploadError("Kategori wajib diisi");
       return;
     }
     if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(cleanSlug) || cleanSlug.length < 3 || cleanSlug.length > 48) {
-      setUploadError("Slug hanya boleh huruf kecil, angka, dan tanda hubung (3-48 karakter).");
+      setUploadError("Slug hanya boleh huruf kecil, angka, dan tanda hubung (3-48 karakter)");
       return;
     }
     const radiusNumber = Number(radius);
     if (!Number.isInteger(radiusNumber) || radiusNumber < 0 || radiusNumber > 100) {
-      setUploadError("Radius harus bilangan bulat 0-100.");
+      setUploadError("Radius harus bilangan bulat 0-100");
       return;
     }
     let sortOrderNumber: number | undefined;
     if (sortOrder.trim() !== "") {
       sortOrderNumber = Number(sortOrder);
       if (!Number.isInteger(sortOrderNumber)) {
-        setUploadError("Urutan harus bilangan bulat.");
+        setUploadError("Urutan harus bilangan bulat");
         return;
       }
     }
@@ -152,7 +152,7 @@ export function AdminTemplatesManager() {
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
     if (!supabaseUrl || !anonKey) {
-      setUploadError("Supabase belum dikonfigurasi di halaman ini.");
+      setUploadError("Supabase belum dikonfigurasi di halaman ini");
       return;
     }
 
@@ -199,11 +199,11 @@ export function AdminTemplatesManager() {
       }
       setMessage({
         type: "success",
-        text: `Template "${result.template.name}" berhasil diproses dan langsung tayang (${result.placeholderCount} area placeholder terdeteksi).`,
+        text: `Template "${result.template.name}" berhasil diproses dan langsung tayang (${result.placeholderCount} area placeholder terdeteksi)`,
       });
     } catch (error) {
       setUploadError(
-        error instanceof ApiClientError ? error.message : "Gagal memproses template. Coba lagi sebentar lagi.",
+        error instanceof ApiClientError ? error.message : "Gagal memproses template. Coba lagi sebentar lagi",
       );
     } finally {
       setUploading(false);
@@ -224,9 +224,9 @@ export function AdminTemplatesManager() {
       setDeleteTarget(null);
       setConfirmText("");
       await load();
-      setMessage({ type: "success", text: `Template "${deletedName}" dihapus permanen.` });
+      setMessage({ type: "success", text: `Template "${deletedName}" dihapus permanen` });
     } catch (error) {
-      setDeleteError(error instanceof ApiClientError ? error.message : "Gagal menghapus template.");
+      setDeleteError(error instanceof ApiClientError ? error.message : "Gagal menghapus template");
     } finally {
       setDeleting(false);
     }
@@ -242,7 +242,7 @@ export function AdminTemplatesManager() {
           </h1>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-neutral-500">
             Upload template baru akan diproses otomatis ke Supabase Storage dan langsung tampil di production bila
-            lolos validasi. Template yang butuh kalibrasi masuk sebagai draft.
+            lolos validasi. Template yang butuh kalibrasi masuk sebagai draft
           </p>
         </div>
         <button type="button" className="btn btn-secondary self-start lg:self-auto" onClick={() => void load()} disabled={loading}>
@@ -425,7 +425,7 @@ export function AdminTemplatesManager() {
               </button>
               <p className="text-[11px] leading-5 text-neutral-500">
                 Placeholder abu-abu terdeteksi pada template solo akan langsung diproses dan tayang. Template duo atau
-                tanpa placeholder akan menjadi draft dan diarahkan ke kalibrasi.
+                tanpa placeholder akan menjadi draft dan diarahkan ke kalibrasi
               </p>
             </form>
           </div>
@@ -458,7 +458,7 @@ export function AdminTemplatesManager() {
                 </button>
               </div>
             ) : templates.length === 0 ? (
-              <div className="p-6 text-sm text-neutral-500">Belum ada template di Supabase.</div>
+              <div className="p-6 text-sm text-neutral-500">Belum ada template di Supabase</div>
             ) : (
               <ul className="divide-y divide-neutral-200">
                 {templates.map((template) => (
@@ -537,7 +537,7 @@ export function AdminTemplatesManager() {
             </div>
             <p className="mt-4 rounded-base border border-neutral-200 bg-neutral-50 p-3 text-xs leading-5 text-neutral-600">
               Tindakan ini menghapus baris template dan aset di bucket <code>template-assets</code>/<code>template-sources</code>{" "}
-              secara permanen dan tidak bisa dibatalkan. Template yang masih dipakai hasil/room duo akan ditolak.
+              secara permanen dan tidak bisa dibatalkan. Template yang masih dipakai hasil/room duo akan ditolak
             </p>
             {deleteError && (
               <p role="alert" className="mt-3 flex items-start gap-2 text-xs leading-5 text-danger">

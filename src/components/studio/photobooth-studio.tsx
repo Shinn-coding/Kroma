@@ -210,9 +210,9 @@ export function PhotoboothStudio({
     setActionError(null);
     try {
       const file = await composeTemplateFile(template, { single: shotUrls, mode: "single", filter });
-      downloadBlob(file, `kroma-${template.slug}.jpg`);
+      downloadBlob(file, `kromatik-${template.slug}.jpg`);
     } catch (error) {
-      setActionError(error instanceof Error ? error.message : "Gagal mengunduh foto.");
+      setActionError(error instanceof Error ? error.message : "Gagal mengunduh foto");
     } finally {
       setDownloadBusy(false);
     }
@@ -262,7 +262,7 @@ export function PhotoboothStudio({
       });
     } catch (error) {
       const message =
-        error instanceof ApiClientError ? error.message : "Gagal membuat link. Coba lagi sebentar lagi.";
+        error instanceof ApiClientError ? error.message : "Gagal membuat link. Coba lagi sebentar lagi";
       setShare({ status: "error", message });
     }
   };
@@ -270,7 +270,7 @@ export function PhotoboothStudio({
   const handleCreateRoom = async () => {
     if (actionBusy || !isDuo) return;
     if (session.shots.some((shot) => !shot)) {
-      setActionError("Lengkapi semua momen terlebih dahulu.");
+      setActionError("Lengkapi semua momen terlebih dahulu");
       return;
     }
 
@@ -287,7 +287,7 @@ export function PhotoboothStudio({
         window.localStorage.setItem(`kroma:duo-host:${data.code}`, data.hostToken);
       } catch {
         throw new Error(
-          "Browser memblokir penyimpanan lokal. Izinkan penyimpanan situs atau buka di browser biasa untuk memakai room duo.",
+          "Browser memblokir penyimpanan lokal. Izinkan penyimpanan situs atau buka di browser biasa untuk memakai room duo",
         );
       }
       router.push(data.url);
@@ -297,7 +297,7 @@ export function PhotoboothStudio({
           ? error.message
           : error instanceof Error
             ? error.message
-            : "Gagal membuat room duo. Coba lagi sebentar lagi.";
+            : "Gagal membuat room duo. Coba lagi sebentar lagi";
       setShare({ status: "error", message });
     }
   };
@@ -309,7 +309,7 @@ export function PhotoboothStudio({
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2200);
     } else {
-      setActionError("Gagal menyalin otomatis. Pilih teks link lalu salin manual.");
+      setActionError("Gagal menyalin otomatis. Pilih teks link lalu salin manual");
     }
   };
 
@@ -336,7 +336,7 @@ export function PhotoboothStudio({
             Template belum siap dipakai
           </h1>
           <p className="mt-2 max-w-lg text-neutral-500">
-            Slot template ini belum siap dipakai. Pilih template lain terlebih dahulu.
+            Slot template ini belum siap dipakai. Pilih template lain terlebih dahulu
           </p>
           <div className="mt-6 flex flex-wrap justify-center gap-2">
             <Link href="/#template" className="btn btn-primary">
@@ -475,7 +475,7 @@ export function PhotoboothStudio({
                   </p>
                   {session.retakeIndex !== null && (
                     <p className="mt-3 text-sm text-neutral-500">
-                      Kamu sedang mengulang {words.unit} ke-{session.retakeIndex + 1}. Jepretan lain tidak berubah.
+                      Kamu sedang mengulang {words.unit} ke-{session.retakeIndex + 1}. Jepretan lain tidak berubah
                     </p>
                   )}
                 </>
@@ -555,7 +555,7 @@ export function PhotoboothStudio({
                     <p className="mt-1">
                       <strong>Solo</strong> memakai satu kamera untuk semua slot. <strong>Duo</strong> membagi slot: kamu
                       mengambil {getCaptureCount(template, "duo", "a")} momen, pasangan mengambil{" "}
-                      {getCaptureCount(template, "duo", "b")} momen dari perangkatnya.
+                      {getCaptureCount(template, "duo", "b")} momen dari perangkatnya
                     </p>
                   </div>
                 )}
@@ -606,7 +606,7 @@ export function PhotoboothStudio({
                     <p className="mt-1">
                       Hadapkan wajah ke cahaya dan pastikan kamera tidak tertutup. Setelah semua jepretan terisi, hasil
                       otomatis tersimpan di perangkat ini dan bisa kamu beri filter, unduh, atau bagikan lewat link
-                      privat.
+                      privat
                     </p>
                   </div>
                 ) : (
@@ -618,7 +618,7 @@ export function PhotoboothStudio({
                     <p className="mt-1">
                       Kamu mengambil {captureCount} momen lebih dulu. Setelah selesai, buat room dan kirim link-nya ke
                       pasangan. Dia hanya mengunggah {guestCaptureCount} fotonya; jepretanmu tidak pernah dikirim ke
-                      server. Hasil akhir disusun di perangkatmu, lalu kamu yang memegang hasilnya.
+                      server. Hasil akhir disusun di perangkatmu, lalu kamu yang memegang hasilnya
                     </p>
                   </div>
                 )}
@@ -627,12 +627,12 @@ export function PhotoboothStudio({
               <div className="review-panel card p-5 sm:p-6">
                 <span className="badge badge-blue">{isDuo ? "Siap dikirim" : "Langkah terakhir"}</span>
                 <h2 className="mt-3 font-heading text-[26px] font-semibold leading-tight tracking-[-0.02em] text-neutral-900">
-                  {isDuo ? "Kirim ke pasanganmu." : "Hasil kamu sudah jadi."}
+                  {isDuo ? "Kirim ke pasanganmu" : "Hasil kamu sudah jadi"}
                 </h2>
                 <p className="mt-2 text-sm leading-6 text-neutral-500">
                   {isDuo
-                    ? "Bagianmu sudah lengkap dan tetap tersimpan di perangkat ini. Buat room, kirim link ke pasangan untuk mengisi sisinya, lalu susun hasil akhir di perangkatmu."
-                    : "Periksa hasilnya di samping. Kamu masih bisa mengganti satu foto, memilih filter instan, mengunduh langsung, atau membuat link privat untuk dibagikan."}
+                    ? "Bagianmu sudah lengkap dan tetap tersimpan di perangkat ini. Buat room, kirim link ke pasangan untuk mengisi sisinya, lalu susun hasil akhir di perangkatmu"
+                    : "Periksa hasilnya di samping. Kamu masih bisa mengganti satu foto, memilih filter instan, mengunduh langsung, atau membuat link privat untuk dibagikan"}
                 </p>
 
                 {!isDuo && (
@@ -753,7 +753,7 @@ export function PhotoboothStudio({
                         month: "long",
                         year: "numeric",
                       })}
-                      . Kamu bisa mencabutnya lewat bagian Hasil terakhir di beranda.
+                      . Kamu bisa mencabutnya lewat bagian Hasil terakhir di beranda
                     </p>
                   </div>
                 )}
@@ -761,13 +761,13 @@ export function PhotoboothStudio({
                 {share.status !== "success" && !isDuo && (
                   <p className="mt-4 text-xs leading-5 text-neutral-500">
                     Foto hasil tidak diunggah otomatis. Saat kamu membuat link, salinannya disimpan di bucket privat dan
-                    hanya bisa dibuka oleh pemegang link.
+                    hanya bisa dibuka oleh pemegang link
                   </p>
                 )}
                 {isDuo && (
                   <p className="mt-4 text-xs leading-5 text-neutral-500">
                     Yang dikirim ke server hanya kode room. Setelah pasangan selesai, foto mentahnya dipakai untuk
-                    menyusun hasil di perangkatmu dan dihapus setelah kamu menyelesaikan room atau setelah 48 jam.
+                    menyusun hasil di perangkatmu dan dihapus setelah kamu menyelesaikan room atau setelah 48 jam
                   </p>
                 )}
               </div>

@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Room duo",
-  description: "Lengkapi sisi foto kamu dan bagikan hasil photobooth duo.",
+  description: "Lengkapi sisi foto kamu dan bagikan hasil photobooth duo",
   robots: { index: false, follow: false },
 };
 
