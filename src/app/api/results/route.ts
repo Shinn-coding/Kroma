@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { apiError, AppError } from "@/lib/http";
 import { isFileValue } from "@/lib/images";
+import { enforceRateLimit } from "@/lib/rate-limit";
+import { parseLimitedMultipartFormData, PUBLIC_UPLOAD_BODY_LIMIT } from "@/lib/request-body";
 import { createResultFromFile } from "@/lib/services/results";
 
 export const runtime = "nodejs";
@@ -18,12 +20,14 @@ const fieldsSchema = z.object({
 
 export async function POST(request: Request) {
   try {
-    let form: FormData;
-    try {
-      form = await request.formData();
-    } catch {
-      throw new AppError("Format request tidak valid", 400, "INVALID_FORM");
-    }
+    await enforceRateLimit({
+      scope: "results",
+      headers: request.headers,
+      limit: 10,
+      windowSeconds: 60,
+    });
+
+    const form = await parseLimitedMultipartFormData(request, PUBLIC_UPLOAD_BODY_LIMIT);
 
     const parsed = fieldsSchema.safeParse({
       templateSlug: form.get("templateSlug"),

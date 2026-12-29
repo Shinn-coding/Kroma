@@ -1,4 +1,5 @@
-export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+/** Batas per-file untuk unggahan publik (foto hasil dan shot duo). */
+export const MAX_IMAGE_BYTES = 4_000_000;
 
 export type AllowedImageMime = "image/jpeg" | "image/png" | "image/webp";
 
@@ -54,7 +55,7 @@ export function isFileValue(value: unknown): value is File {
 export async function validateImageFile(file: File): Promise<ValidatedImage> {
   if (file.size <= 0) throw new ImageValidationError("File gambar kosong");
   if (file.size > MAX_IMAGE_BYTES) {
-    throw new ImageValidationError("Ukuran gambar terlalu besar (maksimal 10 MB)");
+    throw new ImageValidationError("Ukuran gambar terlalu besar (maksimal 4 MB)");
   }
 
   const bytes = Buffer.from(await file.arrayBuffer());

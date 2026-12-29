@@ -6,6 +6,7 @@ import { ResultActions } from "@/components/result/result-actions";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { AppError } from "@/lib/http";
+import { resultFilename } from "@/lib/result-format";
 import { getResultPageData } from "@/lib/services/results";
 
 export const dynamic = "force-dynamic";
@@ -80,7 +81,7 @@ export default async function ResultPage({ params }: PageProps) {
 
   if (!data) notFound();
 
-  const filename = `kromatik-${data.slug}.jpg`;
+  const filename = resultFilename(data.slug, data.contentType);
   const createdLabel = new Date(data.createdAt).toLocaleDateString("id-ID", {
     day: "numeric",
     month: "long",

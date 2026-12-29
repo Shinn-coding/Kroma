@@ -28,6 +28,12 @@ import { Wordmark } from "@/components/wordmark";
 import { useCamera } from "@/hooks/use-camera";
 import { usePhotobooth } from "@/hooks/use-photobooth";
 import { ApiClientError, copyToClipboard, postFormData, postJson } from "@/lib/client-api";
+import {
+  assertWithinMultipartLimit,
+  compressImageBlobToBudget,
+  MAX_UPLOAD_FILE_BYTES,
+  uploadExtension,
+} from "@/lib/client-compress";
 import { composeTemplateFile, downloadBlob } from "@/lib/compose";
 import type { FilterId } from "@/lib/filters";
 import {
@@ -242,10 +248,17 @@ export function PhotoboothStudio({
         setLocalSaveState("saved");
       }
 
+      const uploadBlob = await compressImageBlobToBudget(file, MAX_UPLOAD_FILE_BYTES);
+      assertWithinMultipartLimit([uploadBlob]);
       const form = new FormData();
       form.append("templateSlug", template.slug);
       form.append("mode", "single");
-      form.append("image", file);
+      form.append(
+        "image",
+        new File([uploadBlob], `kromatik-${template.slug}.${uploadExtension(uploadBlob)}`, {
+          type: uploadBlob.type,
+        }),
+      );
       const data = await postFormData<{
         slug: string;
         url: string;
@@ -262,7 +275,11 @@ export function PhotoboothStudio({
       });
     } catch (error) {
       const message =
-        error instanceof ApiClientError ? error.message : "Gagal membuat link. Coba lagi sebentar lagi";
+        error instanceof ApiClientError
+          ? error.message
+          : error instanceof Error
+            ? error.message
+            : "Gagal membuat link. Coba lagi sebentar lagi";
       setShare({ status: "error", message });
     }
   };

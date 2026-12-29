@@ -25,6 +25,13 @@ import { Wordmark } from "@/components/wordmark";
 import { useCamera } from "@/hooks/use-camera";
 import { usePhotobooth } from "@/hooks/use-photobooth";
 import { ApiClientError, copyToClipboard, getJson, postFormData, postJson } from "@/lib/client-api";
+import {
+  assertWithinMultipartLimit,
+  compressImageBlobToBudget,
+  compressImagesForMultipart,
+  MAX_UPLOAD_FILE_BYTES,
+  uploadExtension,
+} from "@/lib/client-compress";
 import { composeTemplateFile, downloadBlob } from "@/lib/compose";
 import type { FilterId } from "@/lib/filters";
 import {
@@ -218,16 +225,40 @@ export function DuoRoom({ initialRoom }: { initialRoom: DuoRoomView }) {
     setGuestSubmitting(true);
     setGuestError(null);
     try {
+      const sourceBlobs = guestSession.shots.map((shot) => {
+        if (!shot) throw new Error("Lengkapi semua foto terlebih dahulu");
+        return shot.blob;
+      });
+      const compressed = await compressImagesForMultipart(sourceBlobs);
       const form = new FormData();
-      guestSession.shots.forEach((shot, index) => {
-        if (shot) form.append("shots", shot.blob, `b-${index + 1}.jpg`);
+      compressed.forEach((blob, index) => {
+        form.append(
+          "shots",
+          new File([blob], `b-${index + 1}.${uploadExtension(blob)}`, { type: blob.type }),
+        );
       });
       await postFormData<{ code: string; status: string }>(`/api/duo/rooms/${roomCode}/shots`, form);
       setRoom((previous) => ({ ...previous, status: "submitted", guestShots: undefined }));
       guestSession.resetAll();
     } catch (error) {
+      if (error instanceof ApiClientError && (error.status === 0 || error.status >= 500)) {
+        try {
+          const refreshed = await getJson<DuoRoomView>(`/api/duo/rooms/${roomCode}`);
+          setRoom(refreshed);
+          if (refreshed.status === "submitted" || refreshed.status === "complete") {
+            guestSession.resetAll();
+            return;
+          }
+        } catch {
+          // Tetap tampilkan error asli bila refresh status gagal.
+        }
+      }
       setGuestError(
-        error instanceof ApiClientError ? error.message : "Gagal mengirim foto. Coba lagi sebentar lagi",
+        error instanceof ApiClientError
+          ? error.message
+          : error instanceof Error
+            ? error.message
+            : "Gagal mengirim foto. Coba lagi sebentar lagi",
       );
     } finally {
       setGuestSubmitting(false);
@@ -330,10 +361,17 @@ export function DuoRoom({ initialRoom }: { initialRoom: DuoRoomView }) {
     setHostError(null);
     setHostCopied(false);
     try {
+      const uploadBlob = await compressImageBlobToBudget(finalResult.blob, MAX_UPLOAD_FILE_BYTES);
+      assertWithinMultipartLimit([uploadBlob]);
       const form = new FormData();
       form.append("templateSlug", template.slug);
       form.append("mode", "duo");
-      form.append("image", new File([finalResult.blob], `kromatik-${template.slug}.jpg`, { type: "image/jpeg" }));
+      form.append(
+        "image",
+        new File([uploadBlob], `kromatik-${template.slug}.${uploadExtension(uploadBlob)}`, {
+          type: uploadBlob.type,
+        }),
+      );
       const data = await postFormData<{
         slug: string;
         url: string;
@@ -354,7 +392,11 @@ export function DuoRoom({ initialRoom }: { initialRoom: DuoRoomView }) {
       setHostShare({
         status: "error",
         message:
-          error instanceof ApiClientError ? error.message : "Gagal membuat link. Coba lagi sebentar lagi",
+          error instanceof ApiClientError
+            ? error.message
+            : error instanceof Error
+              ? error.message
+              : "Gagal membuat link. Coba lagi sebentar lagi",
       });
     }
   };

@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Users } from "lucide-react";
 import { DuoRoom } from "@/components/duo/duo-room";
 import { Wordmark } from "@/components/wordmark";
 import { AppError } from "@/lib/http";
+import { enforceRateLimit } from "@/lib/rate-limit";
 import { getDuoRoomView } from "@/lib/services/duo";
 
 export const dynamic = "force-dynamic";
@@ -22,6 +24,13 @@ export default async function DuoRoomPage({ params }: PageProps) {
   const normalized = code.toUpperCase();
 
   try {
+    const requestHeaders = await headers();
+    await enforceRateLimit({
+      scope: "duo-room-page",
+      headers: requestHeaders,
+      limit: 60,
+      windowSeconds: 60,
+    });
     const room = await getDuoRoomView(normalized);
     return <DuoRoom key={room.code} initialRoom={room} />;
   } catch (error) {

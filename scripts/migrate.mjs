@@ -57,11 +57,11 @@ try {
     select table_name
     from information_schema.tables
     where table_schema = 'public'
-      and table_name in ('templates', 'photo_results', 'duo_rooms', 'duo_shots')
+      and table_name in ('templates', 'photo_results', 'duo_rooms', 'duo_shots', 'rate_limits')
     order by table_name
   `);
   const tableNames = tables.rows.map((row) => row.table_name);
-  const expectedTables = ["duo_rooms", "duo_shots", "photo_results", "templates"];
+  const expectedTables = ["duo_rooms", "duo_shots", "photo_results", "rate_limits", "templates"];
   if (expectedTables.some((table) => !tableNames.includes(table))) {
     throw new Error(`Tabel tidak lengkap: ${expectedTables.filter((table) => !tableNames.includes(table)).join(", ")}`);
   }
@@ -72,8 +72,9 @@ try {
     where table_schema = 'public'
       and (
         (table_name = 'templates' and column_name in ('compatibility', 'mode', 'slots', 'is_active', 'source_path', 'mask_mode', 'native_width', 'native_height', 'asset_version'))
-        or (table_name = 'photo_results' and column_name in ('owner_token_hash', 'expires_at'))
-        or (table_name = 'duo_rooms' and column_name in ('status', 'host_token_hash', 'guest_submitted_at'))
+        or (table_name = 'photo_results' and column_name in ('owner_token_hash', 'expires_at', 'content_type'))
+        or (table_name = 'duo_rooms' and column_name in ('status', 'host_token_hash', 'guest_submitted_at', 'guest_submission_id'))
+        or (table_name = 'duo_shots' and column_name in ('submission_id'))
       )
   `);
   const foundColumns = new Set(columnResult.rows.map((row) => `${row.table_name}.${row.column_name}`));
@@ -89,9 +90,12 @@ try {
     "templates.asset_version",
     "photo_results.owner_token_hash",
     "photo_results.expires_at",
+    "photo_results.content_type",
     "duo_rooms.status",
     "duo_rooms.host_token_hash",
     "duo_rooms.guest_submitted_at",
+    "duo_rooms.guest_submission_id",
+    "duo_shots.submission_id",
   ];
   const missingColumns = expectedColumns.filter((column) => !foundColumns.has(column));
   if (missingColumns.length > 0) {
@@ -139,11 +143,29 @@ try {
            has_table_privilege('service_role', 'public.' || t.table_name, 'INSERT') as can_insert,
            has_table_privilege('service_role', 'public.' || t.table_name, 'UPDATE') as can_update,
            has_table_privilege('service_role', 'public.' || t.table_name, 'DELETE') as can_delete
-    from unnest(array['templates', 'photo_results', 'duo_rooms', 'duo_shots']) as t(table_name)
+    from unnest(array['templates', 'photo_results', 'duo_rooms', 'duo_shots', 'rate_limits']) as t(table_name)
   `);
   for (const row of serviceRoleGrants.rows) {
     if (!row.can_select || !row.can_insert || !row.can_update || !row.can_delete) {
-      throw new Error(`Role service_role belum punya izin lengkap pada public.${row.table_name} (jalankan migration 0006).`);
+      throw new Error(`Role service_role belum punya izin lengkap pada public.${row.table_name} (jalankan migration 0006-0008).`);
+    }
+  }
+
+  const rpcGrants = await client.query(`
+    select p.proname,
+           has_function_privilege('service_role', p.oid, 'EXECUTE') as service_exec,
+           has_function_privilege('anon', p.oid, 'EXECUTE') as anon_exec,
+           has_function_privilege('authenticated', p.oid, 'EXECUTE') as auth_exec
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public'
+      and p.proname in ('check_rate_limit', 'submit_duo_shots')
+  `);
+  for (const name of ["check_rate_limit", "submit_duo_shots"]) {
+    const row = rpcGrants.rows.find((item) => item.proname === name);
+    if (!row) throw new Error(`Fungsi public.${name} belum ada (jalankan migration 0008-0009).`);
+    if (!row.service_exec || row.anon_exec || row.auth_exec) {
+      throw new Error(`Grant fungsi public.${name} tidak aman; hanya service_role yang boleh EXECUTE.`);
     }
   }
 

@@ -1,19 +1,22 @@
+import { randomUUID } from "node:crypto";
 import { AppError } from "@/lib/http";
 import { generateOwnerToken, generateRoomCode, hashToken } from "@/lib/ids";
 import { ImageValidationError, validateImageFile } from "@/lib/images";
+import { safeEqual } from "@/lib/secure-compare";
 import {
   createDuoRoom,
   createSignedRawUrls,
   deleteDuoRoom,
   deleteDuoShotsForRoom,
+  deleteDuoShotsForSubmission,
+  findDuoGuestShots,
   findDuoRoomByCode,
   findDuoShots,
   findExpiredDuoRooms,
-  insertDuoShots,
   markRoomComplete,
   markRoomExpired,
-  markRoomSubmitted,
   removeDuoRawPaths,
+  submitDuoShotsTransaction,
   uploadDuoRawShot,
 } from "@/lib/repositories/duo";
 import { findActiveTemplate } from "@/lib/repositories/templates";
@@ -52,13 +55,27 @@ function captureCounts(template: Template) {
 }
 
 function isExpired(room: { expires_at: string }) {
-  return new Date(room.expires_at).getTime() < Date.now();
+  return new Date(room.expires_at).getTime() <= Date.now();
 }
 
-async function cleanupRoomShots(roomId: string) {
+function matchesTokenHash(token: string, hash: string | null): boolean {
+  if (!token || !hash) return false;
+  return safeEqual(hash, hashToken(token));
+}
+
+/** Hapus semua shot room (host maupun guest) lalu metadata setelah Storage sukses. */
+async function cleanupRoomShots(roomId: string): Promise<boolean> {
   const shots = await findDuoShots(roomId);
-  await removeDuoRawPaths(shots.map((shot) => shot.image_path));
-  await deleteDuoShotsForRoom(roomId);
+  const removed = await removeDuoRawPaths(shots.map((shot) => shot.image_path));
+  if (!removed) return false;
+  return deleteDuoShotsForRoom(roomId);
+}
+
+/** Rollback khusus submission yang gagal/race loser; bukan untuk room selesai. */
+async function cleanupFailedSubmission(submissionId: string, uploadedPaths: string[]): Promise<void> {
+  const removed = await removeDuoRawPaths(uploadedPaths);
+  if (!removed) return;
+  await deleteDuoShotsForSubmission(submissionId);
 }
 
 /** Peserta A membuat room. Jepretan A tetap di perangkatnya, tidak diunggah. */
@@ -79,7 +96,7 @@ export async function getDuoRoomView(code: string, hostToken?: string): Promise<
   const room = await findDuoRoomByCode(code);
   if (!room) throw new AppError("Room duo tidak ditemukan", 404, "ROOM_NOT_FOUND");
 
-  if (hostToken && (!room.host_token_hash || hashToken(hostToken) !== room.host_token_hash)) {
+  if (hostToken && !matchesTokenHash(hostToken, room.host_token_hash)) {
     throw new AppError("Token host tidak valid", 403, "HOST_AUTH_FAILED");
   }
 
@@ -88,8 +105,8 @@ export async function getDuoRoomView(code: string, hostToken?: string): Promise<
   const counts = captureCounts(template);
 
   if ((room.status === "waiting" || room.status === "submitted") && isExpired(room)) {
-    await cleanupRoomShots(room.id);
-    await markRoomExpired(room.id);
+    const cleaned = await cleanupRoomShots(room.id);
+    if (cleaned) await markRoomExpired(room.id);
     return {
       code: room.code,
       status: "expired",
@@ -101,9 +118,9 @@ export async function getDuoRoomView(code: string, hostToken?: string): Promise<
 
   const isHost = Boolean(hostToken);
   let guestShots: string[] | undefined;
-  if (isHost && room.status === "submitted") {
-    const shots = (await findDuoShots(room.id)).filter((shot) => shot.participant === "b");
-    const paths = shots.sort((a, b) => a.shot_index - b.shot_index).map((shot) => shot.image_path);
+  if (isHost && room.status === "submitted" && room.guest_submission_id) {
+    const shots = await findDuoGuestShots(room.id, room.guest_submission_id);
+    const paths = shots.map((shot) => shot.image_path);
     guestShots = await createSignedRawUrls(paths);
   }
 
@@ -124,8 +141,8 @@ export async function submitGuestShots(code: string, files: File[]) {
   if (!room) throw new AppError("Room duo tidak ditemukan", 404, "ROOM_NOT_FOUND");
   if (room.status === "expired" || isExpired(room)) {
     if (room.status !== "expired") {
-      await cleanupRoomShots(room.id);
-      await markRoomExpired(room.id);
+      const cleaned = await cleanupRoomShots(room.id);
+      if (cleaned) await markRoomExpired(room.id);
     }
     throw new AppError("Room duo sudah kedaluwarsa. Minta pasanganmu membuat room baru", 410, "ROOM_EXPIRED");
   }
@@ -149,66 +166,86 @@ export async function submitGuestShots(code: string, files: File[]) {
   const validated = [];
   for (const file of files) validated.push(await validateUpload(file));
 
+  const submissionId = randomUUID();
   const uploaded: string[] = [];
   try {
     for (let index = 0; index < validated.length; index += 1) {
       const item = validated[index];
-      const path = await uploadDuoRawShot(room.id, "b", index, item.bytes, item.mime, item.extension);
+      const path = await uploadDuoRawShot(room.id, submissionId, "b", index, item.bytes, item.mime, item.extension);
       uploaded.push(path);
     }
-    await insertDuoShots(
-      uploaded.map((path, index) => ({
-        room_id: room.id,
-        participant: "b" as const,
-        shot_index: index,
-        image_path: path,
-      })),
-    );
-    const updated = await markRoomSubmitted(code);
-    if (!updated) {
-      await removeDuoRawPaths(uploaded);
-      await deleteDuoShotsForRoom(room.id);
-      throw new AppError("Gagal mengirim foto ke room. Coba lagi", 409, "ROOM_SUBMIT_FAILED");
-    }
   } catch (error) {
-    if (!(error instanceof AppError && error.code === "ROOM_SUBMIT_FAILED")) {
-      await removeDuoRawPaths(uploaded);
-      await deleteDuoShotsForRoom(room.id);
-    }
+    await cleanupFailedSubmission(submissionId, uploaded);
     throw error;
   }
 
-  return { code, status: "submitted" as const };
+  const result = await submitDuoShotsTransaction(code, submissionId, uploaded);
+  if (result.outcome === "claimed") {
+    return { code, status: "submitted" as const };
+  }
+  if (result.outcome === "unclaimed") {
+    await cleanupFailedSubmission(submissionId, uploaded);
+    throw new AppError("Foto untuk room ini sudah dikirim atau room sudah tidak tersedia", 409, "ROOM_ALREADY_SUBMITTED");
+  }
+  if (result.outcome === "rolled_back") {
+    await cleanupFailedSubmission(submissionId, uploaded);
+    throw new AppError("Gagal menyimpan data jepretan. Coba lagi", 502, "SHOT_INSERT_FAILED");
+  }
+
+  // Error jaringan/5xx ambigu: jangan hapus path karena transaksi mungkin sudah commit.
+  throw new AppError("Status pengiriman foto belum pasti. Muat ulang room untuk memeriksa", 502, "ROOM_SUBMIT_UNCERTAIN");
 }
 
-/** Host A menandai selesai; foto mentah B langsung dihapus. */
+/** Host A menandai selesai; semua foto mentah room langsung dihapus. */
 export async function completeDuoRoomByHost(code: string, hostToken: string) {
   assertCode(code);
   if (!hostToken) throw new AppError("Token host tidak valid", 403, "HOST_AUTH_FAILED");
   const room = await findDuoRoomByCode(code);
   if (!room) throw new AppError("Room duo tidak ditemukan", 404, "ROOM_NOT_FOUND");
-  if (!room.host_token_hash || hashToken(hostToken) !== room.host_token_hash) {
+  if (!matchesTokenHash(hostToken, room.host_token_hash)) {
     throw new AppError("Token host tidak valid", 403, "HOST_AUTH_FAILED");
   }
+
   if (room.status === "complete") {
-    await cleanupRoomShots(room.id).catch((error) => {
-      console.error("Gagal membersihkan sisa foto raw room duo yang sudah selesai:", error);
-    });
+    const cleaned = await cleanupRoomShots(room.id);
+    if (!cleaned) {
+      throw new AppError("Gagal membersihkan foto room. Coba lagi", 502, "ROOM_CLEANUP_FAILED");
+    }
     return { code, status: "complete" as const };
   }
   if (room.status === "expired" || isExpired(room)) {
-    await cleanupRoomShots(room.id);
-    await markRoomExpired(room.id);
+    if (room.status !== "expired") {
+      const cleaned = await cleanupRoomShots(room.id);
+      if (cleaned) await markRoomExpired(room.id);
+    }
     throw new AppError("Room duo sudah kedaluwarsa", 410, "ROOM_EXPIRED");
+  }
+  if (room.status === "waiting") {
+    throw new AppError("Peserta B belum mengirim foto ke room ini", 409, "ROOM_NOT_SUBMITTED");
   }
 
   const updated = await markRoomComplete(code);
   if (!updated) {
     const latest = await findDuoRoomByCode(code);
-    if (latest?.status === "complete") return { code, status: "complete" as const };
+    if (latest?.status === "complete") {
+      const cleaned = await cleanupRoomShots(latest.id);
+      if (!cleaned) {
+        throw new AppError("Gagal membersihkan foto room. Coba lagi", 502, "ROOM_CLEANUP_FAILED");
+      }
+      return { code, status: "complete" as const };
+    }
+    if (latest && (latest.status === "expired" || isExpired(latest))) {
+      const cleaned = await cleanupRoomShots(latest.id);
+      if (cleaned && latest.status !== "expired") await markRoomExpired(latest.id);
+      throw new AppError("Room duo sudah kedaluwarsa", 410, "ROOM_EXPIRED");
+    }
     throw new AppError("Gagal menyelesaikan room duo. Coba lagi", 502, "ROOM_COMPLETE_FAILED");
   }
-  await cleanupRoomShots(room.id);
+
+  const cleaned = await cleanupRoomShots(room.id);
+  if (!cleaned) {
+    throw new AppError("Gagal membersihkan foto room. Coba lagi", 502, "ROOM_CLEANUP_FAILED");
+  }
   return { code, status: "complete" as const };
 }
 
@@ -218,7 +255,8 @@ export async function cleanupExpiredDuoRooms() {
   let cleaned = 0;
 
   for (const room of rooms) {
-    await cleanupRoomShots(room.id);
+    const success = await cleanupRoomShots(room.id);
+    if (!success) continue;
     await markRoomExpired(room.id);
     cleaned += 1;
   }

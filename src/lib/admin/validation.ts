@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { TemplateCompatibility, TemplateSlot } from "@/lib/types";
 import { AppError } from "@/lib/http";
+import { parseLimitedJson } from "@/lib/request-body";
 
 export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 
@@ -93,7 +94,8 @@ export function parseOrThrow<T>(schema: z.ZodType<T>, value: unknown, code: stri
   return parsed.data;
 }
 
-export async function parseJsonRequest(request: Request): Promise<unknown> {
+export async function parseJsonRequest(request: Request, maxBytes?: number): Promise<unknown> {
+  if (maxBytes !== undefined) return parseLimitedJson(request, maxBytes);
   try {
     return await request.json();
   } catch {

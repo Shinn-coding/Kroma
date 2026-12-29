@@ -1,6 +1,13 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { apiError, AppError } from "@/lib/http";
+import { enforceRateLimit } from "@/lib/rate-limit";
+import {
+  parseLimitedFormData,
+  parseLimitedJson,
+  ROOM_FORM_BODY_LIMIT,
+  ROOM_JSON_BODY_LIMIT,
+} from "@/lib/request-body";
 import { createDuoRoomFromTemplate } from "@/lib/services/duo";
 
 export const runtime = "nodejs";
@@ -16,17 +23,20 @@ const fieldsSchema = z.object({
 
 export async function POST(request: Request) {
   try {
+    await enforceRateLimit({
+      scope: "duo-room-create",
+      headers: request.headers,
+      limit: 20,
+      windowSeconds: 3600,
+    });
+
+    const contentType = (request.headers.get("content-type") ?? "").toLowerCase();
     let payload: unknown;
-    try {
-      const contentType = request.headers.get("content-type") ?? "";
-      if (contentType.includes("application/json")) {
-        payload = await request.json();
-      } else {
-        const form = await request.formData();
-        payload = { templateSlug: form.get("templateSlug") };
-      }
-    } catch {
-      throw new AppError("Format request tidak valid", 400, "INVALID_FORM");
+    if (contentType.split(";")[0].trim() === "application/json") {
+      payload = await parseLimitedJson(request, ROOM_JSON_BODY_LIMIT);
+    } else {
+      const form = await parseLimitedFormData(request, ROOM_FORM_BODY_LIMIT);
+      payload = { templateSlug: form.get("templateSlug") };
     }
 
     const parsed = fieldsSchema.safeParse(payload);

@@ -1,9 +1,14 @@
 import { AppError } from "@/lib/http";
 import { generateOwnerToken, generateResultSlug, hashToken } from "@/lib/ids";
 import { ImageValidationError, validateImageFile } from "@/lib/images";
+import { safeEqual } from "@/lib/secure-compare";
+import { getResultDailyCap, getResultTtlHours, startOfUtcDay } from "@/lib/result-config";
+import { reencodeResultImage } from "@/lib/result-image";
 import {
+  countPhotoResultsSince,
   createPhotoResult,
   deletePhotoResultRow,
+  expirePhotoResult,
   findExpiredResults,
   findPhotoResultBySlug,
   findPublicResultView,
@@ -12,8 +17,6 @@ import {
 import { findActiveTemplate } from "@/lib/repositories/templates";
 import { isTemplateAvailable } from "@/lib/template-logic";
 import type { TemplateMode } from "@/lib/types";
-
-const RESULT_TTL_DAYS = 7;
 
 export async function createResultFromFile(templateSlug: string, file: File, mode: TemplateMode = "single") {
   const template = await findActiveTemplate(templateSlug);
@@ -30,21 +33,36 @@ export async function createResultFromFile(templateSlug: string, file: File, mod
     throw error;
   }
 
+  const now = new Date();
+  const todayCount = await countPhotoResultsSince(startOfUtcDay(now).toISOString());
+  if (todayCount >= getResultDailyCap()) {
+    throw new AppError("Batas harian berbagi hasil sudah tercapai. Coba lagi besok", 429, "RESULT_DAILY_CAP_REACHED");
+  }
+
+  const processed = await reencodeResultImage(image.bytes);
   const slug = generateResultSlug();
   const deleteToken = generateOwnerToken();
-  const expiresAt = new Date(Date.now() + RESULT_TTL_DAYS * 24 * 60 * 60 * 1000).toISOString();
+  const ttlHours = getResultTtlHours();
+  const expiresAt = new Date(now.getTime() + ttlHours * 60 * 60 * 1000).toISOString();
   await createPhotoResult({
     slug,
     templateSlug: template.slug,
-    image: new Blob([new Uint8Array(image.bytes)], { type: image.mime }),
-    contentType: image.mime,
+    image: new Blob([new Uint8Array(processed.bytes)], { type: processed.contentType }),
+    contentType: processed.contentType,
     width: template.canvasWidth,
     height: template.canvasHeight,
     ownerTokenHash: hashToken(deleteToken),
     expiresAt,
   });
 
-  return { slug, template, templateSlug: template.slug, deleteToken, expiresAt };
+  return {
+    slug,
+    template,
+    templateSlug: template.slug,
+    deleteToken,
+    expiresAt,
+    contentType: processed.contentType,
+  };
 }
 
 export async function revokeResult(slug: string, ownerToken: string) {
@@ -52,10 +70,16 @@ export async function revokeResult(slug: string, ownerToken: string) {
     throw new AppError("Hasil atau token tidak valid", 400, "INVALID_REVOKE");
   }
   const row = await findPhotoResultBySlug(slug);
-  if (!row || !row.owner_token_hash || row.owner_token_hash !== hashToken(ownerToken)) {
+  if (!row || !row.owner_token_hash || !safeEqual(row.owner_token_hash, hashToken(ownerToken))) {
     throw new AppError("Hasil tidak ditemukan atau token tidak valid", 404, "RESULT_NOT_FOUND");
   }
-  await removeResultObject(row.image_path);
+
+  const removed = await removeResultObject(row.image_path);
+  if (!removed) {
+    // Link langsung mati; cron akan mencoba menghapus Storage dan metadata lagi.
+    await expirePhotoResult(slug);
+    return { slug };
+  }
   await deletePhotoResultRow(slug);
   return { slug };
 }
@@ -72,7 +96,8 @@ export async function cleanupExpiredResults() {
   const rows = await findExpiredResults();
   let cleaned = 0;
   for (const row of rows) {
-    await removeResultObject(row.image_path);
+    const removed = await removeResultObject(row.image_path);
+    if (!removed) continue;
     await deletePhotoResultRow(row.slug);
     cleaned += 1;
   }
