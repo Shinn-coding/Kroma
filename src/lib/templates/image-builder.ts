@@ -54,10 +54,12 @@ export class TemplateBuildError extends Error {
   }
 }
 
+const HATCH_SPACING = 24;
+const HATCH_WIDTH = 4;
 const PALETTES = {
-  single: ["#F0F0F1", "#DADADC", "#C4C4C8"],
-  a: ["#E8F0FF", "#A6C4FC", "#6696F5"],
-  b: ["#F0F0F1", "#DADADC", "#C4C4C8"],
+  single: ["#F2F2F2", "#E3E3E3", "#D2D2D2"],
+  a: ["#F7F7F7", "#E9E9E9", "#D6D6D6"],
+  b: ["#EAEAEA", "#D9D9D9", "#C4C4C4"],
 } as const;
 
 export async function inspectImage(source: Buffer): Promise<ImageInfo> {
@@ -373,11 +375,10 @@ async function buildSlotMasks(slots: TemplateSlot[]): Promise<Record<string, Buf
 }
 
 function placeholderSvg(width: number, height: number, palette: readonly string[], clipRadius: number) {
-  const bodyRx = width * 0.33;
-  const bodyRy = height * 0.32;
-  const bodyCy = height;
-  const headR = Math.min(width, height) * 0.15;
-  const headCy = height * 0.4;
+  const lines: string[] = [];
+  for (let offset = -height; offset < width + height; offset += HATCH_SPACING) {
+    lines.push(`<line x1="${offset}" y1="0" x2="${offset + height}" y2="${height}"/>`);
+  }
   const clipDef =
     clipRadius > 0
       ? `<defs><clipPath id="clip"><rect width="${width}" height="${height}" rx="${clipRadius}" ry="${clipRadius}"/></clipPath></defs>`
@@ -387,8 +388,8 @@ function placeholderSvg(width: number, height: number, palette: readonly string[
     ${clipDef}
     <g${clipAttr}>
       <rect width="${width}" height="${height}" fill="${palette[0]}"/>
-      <ellipse cx="${width / 2}" cy="${bodyCy}" rx="${bodyRx}" ry="${bodyRy}" fill="${palette[1]}"/>
-      <circle cx="${width / 2}" cy="${headCy}" r="${headR}" fill="${palette[2]}"/>
+      <g stroke="${palette[1]}" stroke-width="${HATCH_WIDTH}">${lines.join("")}</g>
+      <rect x="0.5" y="0.5" width="${Math.max(0, width - 1)}" height="${Math.max(0, height - 1)}" fill="none" stroke="${palette[2]}" stroke-width="1"/>
     </g>
   </svg>`;
 }

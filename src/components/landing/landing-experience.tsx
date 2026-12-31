@@ -681,7 +681,7 @@ export function LandingExperience({ templates }: { templates: Template[] }) {
                 </div>
               </div>
             )}
-            <div className="relative z-20 grid size-11 shrink-0 place-items-center rounded-full border-4 border-background bg-secondary-500 text-on-primary shadow-card">
+            <div className="relative z-20 grid size-11 shrink-0 place-items-center rounded-full border-4 border-background bg-primary-500 text-on-primary shadow-card">
               <span className="text-xl font-medium leading-none">+</span>
             </div>
             {duoSecondary && (

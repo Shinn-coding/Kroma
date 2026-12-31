@@ -15,6 +15,7 @@ Butuh Pillow dan numpy (python3 -m pip install pillow numpy).
 """
 from __future__ import annotations
 
+import argparse
 import json
 import math
 from collections import deque
@@ -33,10 +34,12 @@ PLACEHOLDER_TOLERANCE = 8
 MIN_PLACEHOLDER_AREA = 20000
 MASK_DILATE_PX = 1
 
+HATCH_SPACING = 24
+HATCH_WIDTH = 4
 PALETTES = {
-    "single": ("#F0F0F1", "#DADADC", "#C4C4C8"),
-    "a": ("#E8F0FF", "#A6C4FC", "#6696F5"),
-    "b": ("#F0F0F1", "#DADADC", "#C4C4C8"),
+    "single": ("#F2F2F2", "#E3E3E3", "#D2D2D2"),
+    "a": ("#F7F7F7", "#E9E9E9", "#D6D6D6"),
+    "b": ("#EAEAEA", "#D9D9D9", "#C4C4C4"),
 }
 
 
@@ -222,21 +225,11 @@ def write_mask_png(mask: Image.Image, target: Path) -> None:
 def make_placeholder(w: int, h: int, palette: tuple[str, str, str], radius: int) -> Image.Image:
     layer = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     draw = ImageDraw.Draw(layer)
-    bg, shoulders, head = palette
+    bg, stripe, edge = palette
     draw.rectangle((0, 0, w, h), fill=rgb_tuple(bg))
-    body_rx = w * 0.33
-    body_ry = h * 0.32
-    body_cy = h * 1.0
-    draw.ellipse(
-        (w / 2 - body_rx, body_cy - body_ry, w / 2 + body_rx, body_cy + body_ry),
-        fill=rgb_tuple(shoulders),
-    )
-    head_r = min(w, h) * 0.15
-    head_cy = h * 0.40
-    draw.ellipse(
-        (w / 2 - head_r, head_cy - head_r, w / 2 + head_r, head_cy + head_r),
-        fill=rgb_tuple(head),
-    )
+    for offset in range(-h, w + h, HATCH_SPACING):
+        draw.line((offset, 0, offset + h, h), fill=rgb_tuple(stripe), width=HATCH_WIDTH)
+    draw.rectangle((0, 0, w - 1, h - 1), outline=rgb_tuple(edge), width=1)
     if radius > 0:
         mask = Image.new("L", (w, h), 0)
         mask_draw = ImageDraw.Draw(mask)
@@ -320,13 +313,61 @@ def collect_assets(config: dict) -> list[dict]:
     return entries
 
 
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Bangun aset template Kromatik")
+    parser.add_argument("--only", help="Daftar slug dipisah koma, mis. template-01,template-16")
+    parser.add_argument(
+        "--thumbnail-only",
+        action="store_true",
+        help="Hanya bangun ulang thumbnail.jpg dari background.jpg dan mask yang sudah ada",
+    )
+    return parser.parse_args()
+
+
+def load_existing_masks(out_dir: Path, slots: list[dict]) -> dict[str, Image.Image]:
+    masks: dict[str, Image.Image] = {}
+    for slot in slots:
+        path = out_dir / f"mask-{slot['id']}.png"
+        if not path.is_file():
+            continue
+        with Image.open(path) as image:
+            mask = image.getchannel("A") if "A" in image.getbands() else image.convert("L")
+            masks[slot["id"]] = mask.copy()
+    return masks
+
+
 def main() -> None:
+    args = parse_args()
     config = json.loads(CONFIG_FILE.read_text(encoding="utf-8"))
     PUBLIC_DIR.mkdir(parents=True, exist_ok=True)
     entries = collect_assets(config)
+    only = {slug.strip() for slug in (args.only or "").split(",") if slug.strip()}
+    if only:
+        entries = [entry for entry in entries if entry["slug"] in only]
+        found = {entry["slug"] for entry in entries}
+        for missing in sorted(only - found):
+            print(f"WARN slug tidak ditemukan: {missing}")
 
     for template in entries:
         slug = template["slug"]
+        out_dir = PUBLIC_DIR / slug
+        slots = template.get("slots") or []
+        canvas_w = template["canvas"]["width"]
+        canvas_h = template["canvas"]["height"]
+
+        if args.thumbnail_only:
+            background_path = out_dir / "background.jpg"
+            if not background_path.is_file():
+                print(f"WARN {slug}: background.jpg tidak ditemukan, lewati")
+                continue
+            with Image.open(background_path) as existing_background:
+                background = existing_background.convert("RGB")
+            masks = load_existing_masks(out_dir, slots)
+            thumbnail = build_thumbnail(background, template, template["_folder"], masks)
+            thumbnail.save(out_dir / "thumbnail.jpg", quality=90, optimize=True, progressive=True)
+            print(f"OK {slug}: thumbnail saja ({len(slots)} slot{', ' + str(len(masks)) + ' mask' if masks else ''})")
+            continue
+
         source_path = ROOT / template["source"]
         native = Image.open(source_path).convert("RGB")
         actual_w, actual_h = native.size
@@ -338,12 +379,10 @@ def main() -> None:
             print(f"WARN {slug}: native config {configured_native} != aktual {(actual_w, actual_h)}; pakai aktual")
             template["native"] = {"width": actual_w, "height": actual_h}
 
-        out_dir = PUBLIC_DIR / slug
         out_dir.mkdir(parents=True, exist_ok=True)
         for stale in out_dir.glob("mask-*.png"):
             stale.unlink()
 
-        slots = template.get("slots") or []
         masks: dict[str, Image.Image] = {}
         mask_mode = template.get("maskMode")
         if slots and mask_mode == "placeholder":
@@ -361,8 +400,6 @@ def main() -> None:
                 write_mask_png(mask, out_dir / f"mask-{slot['id']}.png")
 
         cleaned = clean_source(native, template)
-        canvas_w = template["canvas"]["width"]
-        canvas_h = template["canvas"]["height"]
         background = cleaned.resize((canvas_w, canvas_h), Image.Resampling.LANCZOS)
         thumbnail = build_thumbnail(background, template, template["_folder"], masks)
         overlay = Image.new("RGBA", (1, 1), (0, 0, 0, 0))
@@ -388,10 +425,11 @@ def main() -> None:
             f"{', ' + str(len(masks)) + ' mask' if masks else ''} [{template['_folder']}]"
         )
 
-    configured_sources = {t["source"] for t in config.get("templates", [])}
-    scanned_sources = {t["source"] for t in entries}
-    for missing in sorted(configured_sources - scanned_sources):
-        print(f"WARN config source tidak ditemukan di folder assets: {missing}")
+    if not only:
+        configured_sources = {t["source"] for t in config.get("templates", [])}
+        scanned_sources = {t["source"] for t in entries}
+        for missing in sorted(configured_sources - scanned_sources):
+            print(f"WARN config source tidak ditemukan di folder assets: {missing}")
 
 
 if __name__ == "__main__":
