@@ -91,24 +91,35 @@ describe("pipeline aset template (sharp)", () => {
     const overlay = await sharp(Buffer.from(overlaySvg)).png().toBuffer();
     const slot = { id: "s1", x: 30, y: 30, w: 60, h: 60, rotation: 45, moment: 0 };
 
-    const withPlaceholder = await buildThumbnailBuffer(background, {
+    const decoded = async (image: Buffer) => {
+      const { data, info } = await sharp(image)
+        .removeAlpha()
+        .raw()
+        .toBuffer({ resolveWithObject: true });
+      return (x: number, y: number) => {
+        const offset = (y * info.width + x) * info.channels;
+        return [data[offset], data[offset + 1], data[offset + 2]];
+      };
+    };
+    const baseOnly = await buildThumbnailBuffer(background, {
+      radius: 0,
+      compatibility: "solo",
+      slots: [slot],
+    });
+    const basePx = await decoded(baseOnly);
+    expect(basePx(60, 60).every((value) => Math.abs(value - 236) <= 3)).toBe(true);
+    expect(basePx(2, 2).every((value) => value <= 4)).toBe(true);
+
+    const withOverlay = await buildThumbnailBuffer(background, {
       radius: 0,
       compatibility: "solo",
       slots: [slot],
       overlay,
     });
-    const { data, info } = await sharp(withPlaceholder)
-      .removeAlpha()
-      .raw()
-      .toBuffer({ resolveWithObject: true });
-    const px = (x: number, y: number) => {
-      const offset = (y * info.width + x) * info.channels;
-      return [data[offset], data[offset + 1], data[offset + 2]];
-    };
-    expect(px(60, 60).every((value) => Math.abs(value - 236) <= 3)).toBe(true);
-    expect(px(2, 2).every((value) => value <= 4)).toBe(true);
-    expect(px(8, 8)[0]).toBeGreaterThan(220);
-    expect(px(8, 8)[1]).toBeLessThan(30);
+    const overlayPx = await decoded(withOverlay);
+    expect(overlayPx(60, 60).every((value) => Math.abs(value - 236) <= 3)).toBe(true);
+    expect(overlayPx(8, 8)[0]).toBeGreaterThan(220);
+    expect(overlayPx(8, 8)[1]).toBeLessThan(30);
 
     const preserved = await buildThumbnailBuffer(background, {
       radius: 0,
