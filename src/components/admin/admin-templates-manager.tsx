@@ -10,6 +10,7 @@ import {
   FileImage,
   LoaderCircle,
   RefreshCw,
+  Search,
   SlidersHorizontal,
   Trash2,
   Upload,
@@ -50,6 +51,8 @@ export function AdminTemplatesManager() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState<"all" | "active" | "draft">("all");
 
   const [file, setFile] = useState<File | null>(null);
   const [name, setName] = useState("");
@@ -88,6 +91,27 @@ export function AdminTemplatesManager() {
 
   const activeCount = useMemo(() => templates.filter((template) => template.isActive).length, [templates]);
   const draftCount = templates.length - activeCount;
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+  const filteredTemplates = useMemo(
+    () =>
+      templates.filter((template) => {
+        const matchesStatus =
+          statusFilter === "all" ||
+          (statusFilter === "active" ? template.isActive : !template.isActive);
+        const matchesQuery =
+          !normalizedQuery ||
+          [template.name, template.slug, template.category].some((value) =>
+            value.toLowerCase().includes(normalizedQuery),
+          );
+        return matchesStatus && matchesQuery;
+      }),
+    [templates, statusFilter, normalizedQuery],
+  );
+  const filtersActive = normalizedQuery.length > 0 || statusFilter !== "all";
+  const resetListFilters = () => {
+    setSearchQuery("");
+    setStatusFilter("all");
+  };
 
   const resetUploadForm = () => {
     setFile(null);
@@ -269,9 +293,9 @@ export function AdminTemplatesManager() {
         </div>
       )}
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-12 lg:gap-8">
-        <section className="lg:col-span-5">
-          <div className="card p-5">
+      <div className="mt-6 grid gap-6 lg:grid-cols-12 lg:items-start lg:gap-8">
+        <section className="lg:sticky lg:top-20 lg:col-span-5 lg:max-h-[calc(100dvh-6rem)] lg:overflow-y-auto">
+          <div className="card p-4 sm:p-5">
             <div className="flex items-center gap-2">
               <span className="grid size-9 place-items-center rounded-base bg-neutral-100 text-neutral-900">
                 <Upload size={17} aria-hidden="true" />
@@ -282,18 +306,18 @@ export function AdminTemplatesManager() {
               </div>
             </div>
 
-            <form onSubmit={(event) => void handleUpload(event)} className="mt-5 grid gap-3.5">
+            <form onSubmit={(event) => void handleUpload(event)} className="mt-4 grid gap-3">
               {uploadError && (
                 <div
                   role="alert"
-                  className="flex items-start gap-2.5 rounded-base border border-neutral-200 bg-neutral-50 p-3 text-sm leading-6 text-neutral-700"
+                  className="flex items-start gap-2.5 rounded-base border border-neutral-200 bg-neutral-50 p-2.5 text-sm leading-5 text-neutral-700"
                 >
                   <AlertCircle size={17} className="mt-0.5 shrink-0 text-danger" aria-hidden="true" />
                   <p>{uploadError}</p>
                 </div>
               )}
 
-              <label className="grid gap-1.5 text-xs font-medium text-neutral-600">
+              <label className="grid gap-1 text-xs font-medium text-neutral-600">
                 Gambar sumber
                 <input
                   type="file"
@@ -302,7 +326,7 @@ export function AdminTemplatesManager() {
                     setFile(event.target.files?.[0] ?? null);
                     setUploadError(null);
                   }}
-                  className="field-input py-2 text-sm file:mr-3 file:rounded-md file:border-0 file:bg-neutral-100 file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-neutral-900"
+                  className="field-input py-1.5 text-sm file:mr-3 file:rounded-md file:border-0 file:bg-neutral-100 file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-neutral-900"
                   disabled={uploading}
                 />
                 {file && (
@@ -313,55 +337,57 @@ export function AdminTemplatesManager() {
                 )}
               </label>
 
-              <label className="grid gap-1.5 text-xs font-medium text-neutral-600">
-                Nama template
-                <input
-                  value={name}
-                  maxLength={80}
-                  required
-                  onChange={(event) => {
-                    const value = event.target.value;
-                    setName(value);
-                    if (!slugTouched) setSlug(slugify(value));
-                    setUploadError(null);
-                  }}
-                  className="field-input"
-                  placeholder="Contoh: Summer Polaroid"
-                  disabled={uploading}
-                />
-              </label>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="grid min-w-0 gap-1 text-xs font-medium text-neutral-600">
+                  Nama template
+                  <input
+                    value={name}
+                    maxLength={80}
+                    required
+                    onChange={(event) => {
+                      const value = event.target.value;
+                      setName(value);
+                      if (!slugTouched) setSlug(slugify(value));
+                      setUploadError(null);
+                    }}
+                    className="field-input min-w-0"
+                    placeholder="Contoh: Summer Polaroid"
+                    disabled={uploading}
+                  />
+                </label>
 
-              <label className="grid gap-1.5 text-xs font-medium text-neutral-600">
-                Slug
-                <input
-                  value={slug}
-                  maxLength={48}
-                  required
-                  onChange={(event) => {
-                    setSlugTouched(true);
-                    setSlug(event.target.value.toLowerCase());
-                    setUploadError(null);
-                  }}
-                  className="field-input font-mono text-sm"
-                  placeholder="summer-polaroid"
-                  disabled={uploading}
-                />
-              </label>
+                <label className="grid min-w-0 gap-1 text-xs font-medium text-neutral-600">
+                  Slug
+                  <input
+                    value={slug}
+                    maxLength={48}
+                    required
+                    onChange={(event) => {
+                      setSlugTouched(true);
+                      setSlug(event.target.value.toLowerCase());
+                      setUploadError(null);
+                    }}
+                    className="field-input min-w-0 font-mono text-sm"
+                    placeholder="summer-polaroid"
+                    disabled={uploading}
+                  />
+                </label>
+              </div>
 
               <div className="grid grid-cols-2 gap-3">
-                <label className="grid gap-1.5 text-xs font-medium text-neutral-600">
+                <label className="grid min-w-0 gap-1 text-xs font-medium text-neutral-600">
                   Kategori
                   <input
                     value={category}
                     maxLength={40}
                     required
                     onChange={(event) => setCategory(event.target.value)}
-                    className="field-input"
+                    className="field-input min-w-0"
                     placeholder="Polaroid"
                     disabled={uploading}
                   />
                 </label>
-                <label className="grid gap-1.5 text-xs font-medium text-neutral-600">
+                <label className="grid min-w-0 gap-1 text-xs font-medium text-neutral-600">
                   Kompatibilitas
                   <select
                     value={compatibility}
@@ -376,21 +402,21 @@ export function AdminTemplatesManager() {
                 </label>
               </div>
 
-              <label className="grid gap-1.5 text-xs font-medium text-neutral-600">
+              <label className="grid gap-1 text-xs font-medium text-neutral-600">
                 Deskripsi
                 <textarea
                   value={description}
                   maxLength={400}
                   rows={2}
                   onChange={(event) => setDescription(event.target.value)}
-                  className="field-input resize-y"
+                  className="field-input resize-y py-2"
                   placeholder="Deskripsi singkat tampilan template"
                   disabled={uploading}
                 />
               </label>
 
               <div className="grid grid-cols-2 gap-3">
-                <label className="grid gap-1.5 text-xs font-medium text-neutral-600">
+                <label className="grid min-w-0 gap-1 text-xs font-medium text-neutral-600">
                   Radius sudut
                   <input
                     type="number"
@@ -398,24 +424,24 @@ export function AdminTemplatesManager() {
                     max={100}
                     value={radius}
                     onChange={(event) => setRadius(event.target.value)}
-                    className="field-input"
+                    className="field-input min-w-0"
                     disabled={uploading}
                   />
                 </label>
-                <label className="grid gap-1.5 text-xs font-medium text-neutral-600">
+                <label className="grid min-w-0 gap-1 text-xs font-medium text-neutral-600">
                   Urutan (opsional)
                   <input
                     type="number"
                     value={sortOrder}
                     onChange={(event) => setSortOrder(event.target.value)}
-                    className="field-input"
+                    className="field-input min-w-0"
                     placeholder="Otomatis"
                     disabled={uploading}
                   />
                 </label>
               </div>
 
-              <button type="submit" className="btn btn-primary mt-1 w-full" disabled={uploading}>
+              <button type="submit" className="btn btn-primary w-full" disabled={uploading}>
                 {uploading ? (
                   <LoaderCircle size={16} className="animate-spin" aria-hidden="true" />
                 ) : (
@@ -423,22 +449,62 @@ export function AdminTemplatesManager() {
                 )}
                 {uploading ? uploadStep || "Memproses..." : "Upload & proses"}
               </button>
-              <p className="text-[11px] leading-5 text-neutral-500">
-                Placeholder abu-abu terdeteksi pada template solo akan langsung diproses dan tayang. Template duo atau
-                tanpa placeholder akan menjadi draft dan diarahkan ke kalibrasi
+              <p className="text-[11px] leading-4 text-neutral-500">
+                Placeholder abu-abu pada template solo langsung tayang; template duo atau tanpa placeholder masuk draft
+                untuk kalibrasi
               </p>
             </form>
           </div>
         </section>
 
-        <section className="lg:col-span-7">
+        <section className="min-w-0 lg:col-span-7">
           <div className="card overflow-hidden">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-200 p-4 sm:px-5">
+            <div className="border-b border-neutral-200 p-4 sm:px-5">
               <div>
                 <h2 className="font-heading text-lg font-semibold text-neutral-900">Daftar template</h2>
                 <p className="text-xs text-neutral-500">
-                  {templates.length} template · {activeCount} aktif · {draftCount} draft
+                  {filtersActive
+                    ? `Menampilkan ${filteredTemplates.length} dari ${templates.length} template`
+                    : `${templates.length} template · ${activeCount} aktif · ${draftCount} draft`}
                 </p>
+              </div>
+              <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+                <div className="relative min-w-0 flex-1">
+                  <Search
+                    size={16}
+                    className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400"
+                    aria-hidden="true"
+                  />
+                  <input
+                    value={searchQuery}
+                    onChange={(event) => setSearchQuery(event.target.value)}
+                    className="field-input pl-9 pr-10 text-sm"
+                    placeholder="Cari nama, slug, atau kategori"
+                    aria-label="Cari template"
+                  />
+                  {searchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setSearchQuery("")}
+                      aria-label="Hapus pencarian"
+                      className="absolute right-1 top-1/2 grid size-9 -translate-y-1/2 place-items-center rounded-base text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900"
+                    >
+                      <X size={15} aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
+                <select
+                  value={statusFilter}
+                  onChange={(event) =>
+                    setStatusFilter(event.target.value as "all" | "active" | "draft")
+                  }
+                  className="field-input w-full text-sm sm:w-36"
+                  aria-label="Filter status template"
+                >
+                  <option value="all">Semua status</option>
+                  <option value="active">Aktif</option>
+                  <option value="draft">Draft</option>
+                </select>
               </div>
             </div>
 
@@ -459,9 +525,16 @@ export function AdminTemplatesManager() {
               </div>
             ) : templates.length === 0 ? (
               <div className="p-6 text-sm text-neutral-500">Belum ada template di Supabase</div>
+            ) : filteredTemplates.length === 0 ? (
+              <div className="p-6 text-sm text-neutral-500">
+                <p>Tidak ada template yang cocok dengan pencarian atau filter</p>
+                <button type="button" className="btn btn-secondary mt-4" onClick={resetListFilters}>
+                  Reset filter
+                </button>
+              </div>
             ) : (
               <ul className="divide-y divide-neutral-200">
-                {templates.map((template) => (
+                {filteredTemplates.map((template) => (
                   <li key={template.slug} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:px-5">
                     <div className="flex min-w-0 flex-1 items-center gap-3">
                       <img

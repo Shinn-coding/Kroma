@@ -376,20 +376,21 @@ export function CalibrationEditor({ initialSlug }: { initialSlug?: string }) {
 
   return (
     <main className="container-page py-6 sm:py-8">
-      <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
-        <div>
-          <p className="section-kicker">Admin · kalibrasi</p>
-          <h1 className="mt-2 font-heading text-[28px] font-semibold leading-tight tracking-[-0.03em] text-neutral-900 sm:text-[34px]">
-            Kalibrasi posisi slot
-          </h1>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-neutral-500">
-            Geser kotak untuk memindahkan slot, tarik salah satu pegangan sudut untuk mengubah ukuran, atau tarik
-            pegangan bundar di atas slot untuk memutar. Tahan Shift saat memutar untuk snap 15° dan gunakan tombol panah
-            untuk geser 1 px (Shift 10 px). Menyimpan akan membangun ulang background, mask, thumbnail, lalu
-            menyinkronkan ke Supabase
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
+      <div>
+        <p className="section-kicker">Admin · kalibrasi</p>
+        <h1 className="mt-2 font-heading text-[28px] font-semibold leading-tight tracking-[-0.03em] text-neutral-900 sm:text-[34px]">
+          Kalibrasi posisi slot
+        </h1>
+        <p className="mt-2 max-w-2xl text-sm leading-6 text-neutral-500">
+          Geser kotak untuk memindahkan slot, tarik salah satu pegangan sudut untuk mengubah ukuran, atau tarik
+          pegangan bundar di atas slot untuk memutar. Tahan Shift saat memutar untuk snap 15° dan gunakan tombol panah
+          untuk geser 1 px (Shift 10 px). Menyimpan akan membangun ulang background, mask, thumbnail, lalu
+          menyinkronkan ke Supabase
+        </p>
+      </div>
+
+      <div className="mt-5 border-b border-neutral-200 bg-background py-2.5 lg:sticky lg:top-16 lg:z-30 lg:-mx-8 lg:px-8">
+        <div className="flex flex-wrap items-center gap-2 lg:flex-nowrap">
           <select
             aria-label="Pilih template"
             value={selectedSlug}
@@ -398,7 +399,7 @@ export function CalibrationEditor({ initialSlug }: { initialSlug?: string }) {
               setSelectedSlotId(null);
               setMessage(null);
             }}
-            className="field-input w-auto min-w-[230px] max-w-full"
+            className="field-input min-w-0 max-w-full flex-1 truncate lg:max-w-sm"
             disabled={loading || templates.length === 0 || Boolean(savingAction)}
           >
             {templates.map((template) => (
@@ -409,7 +410,7 @@ export function CalibrationEditor({ initialSlug }: { initialSlug?: string }) {
           </select>
           <button
             type="button"
-            className="btn btn-secondary"
+            className="btn btn-secondary shrink-0"
             onClick={() => void load()}
             disabled={loading || Boolean(savingAction)}
           >
@@ -419,7 +420,7 @@ export function CalibrationEditor({ initialSlug }: { initialSlug?: string }) {
           {selectedTemplate && !selectedTemplate.isActive && (
             <button
               type="button"
-              className="btn btn-secondary"
+              className="btn btn-secondary shrink-0"
               onClick={() => void handleSave(false)}
               disabled={Boolean(savingAction) || loading}
             >
@@ -433,7 +434,7 @@ export function CalibrationEditor({ initialSlug }: { initialSlug?: string }) {
           )}
           <button
             type="button"
-            className="btn btn-primary"
+            className="btn btn-primary shrink-0"
             onClick={() => void handleSave(true)}
             disabled={Boolean(savingAction) || loading || !selectedTemplate}
             title={

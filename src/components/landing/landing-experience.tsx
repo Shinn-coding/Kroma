@@ -20,10 +20,12 @@ import {
   Users,
 } from "lucide-react";
 import { RecentResults } from "@/components/landing/recent-results";
-import { isTemplateAvailable, supportsMode } from "@/lib/template-logic";
+import { isTemplateAvailable } from "@/lib/template-logic";
 import type { Template } from "@/lib/types";
 
 type Filter = "all" | "single" | "duo";
+
+const TEMPLATE_PAGE_SIZE = 12;
 
 const workflow = [
   {
@@ -49,6 +51,8 @@ const duoSteps = [
 
 export function LandingExperience({ templates }: { templates: Template[] }) {
   const [filter, setFilter] = useState<Filter>("all");
+  const [category, setCategory] = useState("all");
+  const [visibleCount, setVisibleCount] = useState(TEMPLATE_PAGE_SIZE);
   const [step, setStep] = useState(0);
   const rootRef = useRef<HTMLDivElement>(null);
 
@@ -71,7 +75,7 @@ export function LandingExperience({ templates }: { templates: Template[] }) {
     [templates, duoPrimary],
   );
 
-  const filtered = useMemo(
+  const modeFiltered = useMemo(
     () =>
       templates.filter((template) => {
         if (filter === "all") return true;
@@ -79,6 +83,46 @@ export function LandingExperience({ templates }: { templates: Template[] }) {
       }),
     [filter, templates],
   );
+
+  const categoryOptions = useMemo(() => {
+    const counts = new Map<string, number>();
+    modeFiltered.forEach((template) => {
+      counts.set(template.category, (counts.get(template.category) ?? 0) + 1);
+    });
+    return Array.from(counts, ([name, count]) => ({ name, count })).sort((a, b) =>
+      a.name.localeCompare(b.name, "id"),
+    );
+  }, [modeFiltered]);
+
+  const filtered = useMemo(
+    () =>
+      category === "all"
+        ? modeFiltered
+        : modeFiltered.filter((template) => template.category === category),
+    [category, modeFiltered],
+  );
+  const visibleTemplates = filtered.slice(0, visibleCount);
+
+  const handleModeChange = (next: Filter) => {
+    setFilter(next);
+    const nextModeTemplates =
+      next === "all" ? templates : templates.filter((template) => isTemplateAvailable(template, next));
+    if (category !== "all" && !nextModeTemplates.some((template) => template.category === category)) {
+      setCategory("all");
+    }
+    setVisibleCount(TEMPLATE_PAGE_SIZE);
+  };
+
+  const handleCategoryChange = (next: string) => {
+    setCategory(next);
+    setVisibleCount(TEMPLATE_PAGE_SIZE);
+  };
+
+  const resetFilters = () => {
+    setFilter("all");
+    setCategory("all");
+    setVisibleCount(TEMPLATE_PAGE_SIZE);
+  };
 
   useGSAP(
     () => {
@@ -243,7 +287,7 @@ export function LandingExperience({ templates }: { templates: Template[] }) {
       <RecentResults />
 
       {/* CARA KERJA — stepper klik, tanpa scroll-pin & tanpa auto-advance */}
-      <section id="cara-kerja" className="scroll-mt-20 border-b border-neutral-200">
+      <section id="cara-kerja" className="scroll-mt-24 border-b border-neutral-200">
         <div className="container-page grid w-full gap-10 py-16 lg:grid-cols-12 lg:items-center lg:gap-8">
           <div className="lg:col-span-5">
             <p className="section-kicker">Cara kerja</p>
@@ -438,7 +482,7 @@ export function LandingExperience({ templates }: { templates: Template[] }) {
       </section>
 
       {/* GALERI TEMPLATE */}
-      <section id="template" className="scroll-mt-20 border-b border-neutral-200">
+      <section id="template" className="scroll-mt-24 border-b border-neutral-200">
         <div className="container-page py-16 sm:py-20">
           <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
             <div data-reveal className="max-w-xl">
@@ -451,59 +495,94 @@ export function LandingExperience({ templates }: { templates: Template[] }) {
                 yang bisa dipakai keduanya
               </p>
             </div>
-            <div data-reveal className="flex flex-wrap gap-2" role="group" aria-label="Filter template">
-              {(
-                [
-                  ["all", "Semua"],
-                  ["single", "Solo"],
-                  ["duo", "Duo LDR"],
-                ] as const
-              ).map(([value, label]) => (
-                <button
-                  key={value}
-                  type="button"
-                  onClick={() => setFilter(value)}
-                  aria-pressed={filter === value}
-                  className={`btn ${filter === value ? "btn-primary" : "btn-secondary"}`}
+            <div
+              data-reveal
+              className="flex w-full flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end lg:w-auto lg:justify-end"
+            >
+              <label className="grid w-full gap-1.5 text-xs font-medium text-neutral-600 sm:w-56">
+                Kategori
+                <select
+                  value={category}
+                  onChange={(event) => handleCategoryChange(event.target.value)}
+                  className="field-input w-full"
                 >
-                  {label}
-                </button>
-              ))}
+                  <option value="all">Semua kategori ({modeFiltered.length})</option>
+                  {categoryOptions.map((option) => (
+                    <option key={option.name} value={option.name}>
+                      {option.name} ({option.count})
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <div
+                className="flex w-full flex-wrap gap-2 sm:w-auto"
+                role="group"
+                aria-label="Filter mode template"
+              >
+                {(
+                  [
+                    ["all", "Semua"],
+                    ["single", "Solo"],
+                    ["duo", "Duo LDR"],
+                  ] as const
+                ).map(([value, label]) => (
+                  <button
+                    key={value}
+                    type="button"
+                    onClick={() => handleModeChange(value)}
+                    aria-pressed={filter === value}
+                    className={`btn flex-1 sm:flex-none ${
+                      filter === value ? "btn-primary" : "btn-secondary"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
 
           {filtered.length === 0 ? (
             <div className="mt-10 rounded-base border border-dashed border-neutral-300 p-10 text-center">
               <p className="font-medium text-neutral-900">Belum ada template untuk filter ini</p>
-              <button type="button" className="btn btn-secondary mt-4" onClick={() => setFilter("all")}>
-                Lihat semua template
+              <button type="button" className="btn btn-secondary mt-4" onClick={resetFilters}>
+                Reset filter
               </button>
             </div>
           ) : (
-            <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              {filtered.map((template) => {
-                const badgeLabel =
-                  template.compatibility === "both"
-                    ? "Solo / Duo"
-                    : template.compatibility === "duo"
-                      ? "Duo LDR"
-                      : "Single";
-                const badgeClass = supportsMode(template, "duo") ? "badge-blue" : "";
-                return (
-                  <Link
-                    key={template.slug}
-                    href={`/studio/${template.slug}`}
-                    className="group card flex flex-col overflow-hidden transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-1 hover:border-neutral-300 hover:shadow-card"
-                  >
-                    <div className="relative flex aspect-[4/3] items-center justify-center overflow-hidden border-b border-neutral-200 bg-neutral-50 p-5">
-                      <img
-                        src={template.thumbnailPath}
-                        alt={`Preview template ${template.name}`}
-                        loading="lazy"
-                        className="max-h-full w-auto max-w-[75%] rounded-[3px] shadow-card transition-transform duration-300 group-hover:scale-[1.03]"
-                      />
-                      <span className={`badge absolute left-3 top-3 ${badgeClass}`}>{badgeLabel}</span>
-                    </div>
+            <>
+              <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                {visibleTemplates.map((template) => {
+                  const badgeLabel =
+                    template.compatibility === "both"
+                      ? "Solo / Duo"
+                      : template.compatibility === "duo"
+                        ? "Duo LDR"
+                        : "Solo";
+                  const badgeClass =
+                    template.compatibility === "duo"
+                      ? "border border-neutral-900 bg-neutral-900 text-white"
+                      : template.compatibility === "both"
+                        ? "border border-neutral-300 bg-neutral-100 text-neutral-800"
+                        : "border border-neutral-400 bg-background text-neutral-900";
+                  return (
+                    <Link
+                      key={template.slug}
+                      href={`/studio/${template.slug}`}
+                      className="group card flex flex-col overflow-hidden transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-1 hover:border-neutral-400 hover:shadow-card"
+                    >
+                      <div className="relative flex aspect-[4/3] items-center justify-center overflow-hidden border-b border-neutral-200 bg-neutral-50 p-5">
+                        <img
+                          src={template.thumbnailPath}
+                          alt={`Preview template ${template.name}`}
+                          loading="lazy"
+                          className="max-h-full w-auto max-w-[75%] rounded-[3px] shadow-card transition-transform duration-300 group-hover:scale-[1.03]"
+                        />
+                        <span className={`badge absolute left-3 top-3 ${badgeClass}`}>
+                          {template.compatibility === "duo" && <Users size={13} aria-hidden="true" />}
+                          {badgeLabel}
+                        </span>
+                      </div>
                     <div className="flex flex-1 flex-col p-4 sm:p-5">
                       <div className="flex items-start justify-between gap-3">
                         <h3 className="font-heading text-lg font-semibold tracking-[-0.01em] text-neutral-900">
@@ -524,16 +603,28 @@ export function LandingExperience({ templates }: { templates: Template[] }) {
                         </span>
                       </div>
                     </div>
-                  </Link>
-                );
-              })}
-            </div>
+                    </Link>
+                  );
+                })}
+              </div>
+              {visibleCount < filtered.length && (
+                <div className="mt-8 flex justify-center">
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    onClick={() => setVisibleCount(filtered.length)}
+                  >
+                    Lihat semua template ({filtered.length})
+                  </button>
+                </div>
+              )}
+            </>
           )}
         </div>
       </section>
 
       {/* DUO LDR */}
-      <section id="duo" className="scroll-mt-20 border-b border-neutral-200">
+      <section id="duo" className="scroll-mt-24 border-b border-neutral-200">
         <div className="container-page grid items-center gap-12 py-16 sm:py-20 lg:grid-cols-12 lg:gap-10">
           <div data-reveal className="lg:col-span-6">
             <span className="badge badge-blue">
@@ -559,7 +650,7 @@ export function LandingExperience({ templates }: { templates: Template[] }) {
               ))}
             </ol>
             <div className="mt-7 flex flex-wrap gap-3">
-              <Link href="#template" onClick={() => setFilter("duo")} className="btn btn-primary">
+              <Link href="#template" onClick={() => handleModeChange("duo")} className="btn btn-primary">
                 Pilih template duo
                 <ArrowRight size={16} aria-hidden="true" />
               </Link>

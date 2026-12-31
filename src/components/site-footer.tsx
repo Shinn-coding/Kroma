@@ -17,17 +17,17 @@ export function SiteFooter() {
           </p>
         </div>
         <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-neutral-600">
-          <Link href="/#template" className="rounded-base py-1 transition-colors duration-150 hover:text-neutral-900">
-            Template
-          </Link>
           <Link href="/#hasil" className="rounded-base py-1 transition-colors duration-150 hover:text-neutral-900">
             Hasil terakhir
           </Link>
-          <Link href="/#duo" className="rounded-base py-1 transition-colors duration-150 hover:text-neutral-900">
-            Duo LDR
-          </Link>
           <Link href="/#cara-kerja" className="rounded-base py-1 transition-colors duration-150 hover:text-neutral-900">
             Cara kerja
+          </Link>
+          <Link href="/#template" className="rounded-base py-1 transition-colors duration-150 hover:text-neutral-900">
+            Template
+          </Link>
+          <Link href="/#duo" className="rounded-base py-1 transition-colors duration-150 hover:text-neutral-900">
+            Duo LDR
           </Link>
           <Link href="/lisensi" className="rounded-base py-1 transition-colors duration-150 hover:text-neutral-900">
             Lisensi
@@ -37,7 +37,7 @@ export function SiteFooter() {
       <div className="border-t border-neutral-200">
         <div className="container-page flex flex-col gap-2 py-5 text-xs text-neutral-500 sm:flex-row sm:items-center sm:justify-between">
           <p>© {new Date().getFullYear()} Kromatik. Gratis, tanpa login</p>
-          <p>Hasil single tersimpan lokal; unggah hanya saat kamu membagikan link privat</p>
+          <p>Hasil solo tersimpan lokal; unggah hanya saat kamu membagikan link privat</p>
         </div>
       </div>
     </footer>

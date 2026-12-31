@@ -147,7 +147,7 @@ export function RecentResults() {
   };
 
   return (
-    <section id="hasil" className="scroll-mt-20 border-b border-neutral-200">
+    <section id="hasil" className="scroll-mt-24 border-b border-neutral-200">
       <div className="container-page py-12 sm:py-16">
         <div data-reveal className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div className="max-w-xl">
@@ -156,7 +156,7 @@ export function RecentResults() {
               Hasil terakhir
             </h2>
             <p className="mt-2 text-sm leading-6 text-neutral-500 sm:text-base">
-              Hasil single dan duo yang kamu selesaikan muncul di sini. Tersimpan lokal di browser ini selama 7 hari
+              Hasil solo dan duo yang kamu selesaikan muncul di sini. Tersimpan lokal di browser ini selama 7 hari
               (maksimal 3 hasil terakhir); tidak ada yang diunggah otomatis
             </p>
           </div>
@@ -180,20 +180,39 @@ export function RecentResults() {
         ) : items.length === 0 ? (
           <div className="mt-6 flex items-center gap-3 rounded-base border border-dashed border-neutral-300 p-5 text-sm text-neutral-500">
             <Images size={18} aria-hidden="true" />
-            Belum ada hasil di perangkat ini. Selesaikan sesi single atau room duo untuk melihatnya di sini
+            Belum ada hasil di perangkat ini. Selesaikan sesi solo atau room duo untuk melihatnya di sini
           </div>
         ) : (
-          <div className="mt-7 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {items.map(({ record, url }) => (
-              <article key={record.id} className="card flex flex-col overflow-hidden">
-                <div className="flex aspect-[4/3] items-center justify-center overflow-hidden border-b border-neutral-200 bg-neutral-50 p-4">
+          <div
+            className={
+              items.length === 1
+                ? "mt-7 max-w-3xl"
+                : items.length === 2
+                  ? "mt-7 grid gap-5 sm:grid-cols-2"
+                  : "mt-7 grid gap-5 sm:grid-cols-2 lg:grid-cols-3"
+            }
+          >
+            {items.map(({ record, url }) => {
+              const single = items.length === 1;
+              return (
+              <article
+                key={record.id}
+                className={`card flex overflow-hidden ${single ? "flex-col sm:flex-row" : "flex-col"}`}
+              >
+                <div
+                  className={
+                    single
+                      ? "flex h-56 shrink-0 items-center justify-center overflow-hidden border-b border-neutral-200 bg-neutral-50 p-4 sm:h-72 sm:w-64 sm:border-b-0 sm:border-r"
+                      : "flex aspect-[4/3] items-center justify-center overflow-hidden border-b border-neutral-200 bg-neutral-50 p-4"
+                  }
+                >
                   <img
                     src={url}
                     alt={`Hasil ${record.templateName}`}
-                    className="max-h-full w-auto max-w-full rounded-[3px] shadow-card"
+                    className="max-h-full w-auto max-w-full rounded-[3px] object-contain shadow-card"
                   />
                 </div>
-                <div className="flex flex-1 flex-col p-4">
+                <div className={`flex flex-1 flex-col p-4 ${single ? "justify-center sm:p-5" : ""}`}>
                   <div className="flex flex-wrap items-center gap-2">
                     <span className={`badge ${record.kind === "duo" ? "badge-blue" : ""}`}>
                       {record.kind === "duo" ? (
@@ -248,7 +267,8 @@ export function RecentResults() {
                   </div>
                 </div>
               </article>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>

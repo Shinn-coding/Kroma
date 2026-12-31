@@ -409,7 +409,7 @@ export function PhotoboothStudio({
                 </button>
               </div>
             ) : (
-              <span className={`badge ${isDuo ? "badge-blue" : ""}`}>{isDuo ? "Duo LDR" : "Single"}</span>
+              <span className={`badge ${isDuo ? "badge-blue" : ""}`}>{isDuo ? "Duo LDR" : "Solo"}</span>
             )}
             <span className="hidden max-w-[180px] truncate text-sm text-neutral-500 md:inline">{template.name}</span>
           </div>

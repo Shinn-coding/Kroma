@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { AlertCircle, LoaderCircle, LogIn } from "lucide-react";
+import { AlertCircle, Eye, EyeOff, LoaderCircle, LogIn } from "lucide-react";
 import { ApiClientError, postJson } from "@/lib/client-api";
 
 function safeNextPath(nextPath: string | undefined): string {
@@ -18,6 +18,7 @@ export function AdminLoginForm({
 }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(initialError ?? null);
 
@@ -61,18 +62,31 @@ export function AdminLoginForm({
           placeholder="nama@email.com"
         />
       </label>
-      <label className="grid gap-1.5 text-sm font-medium text-neutral-900">
-        Password
-        <input
-          type="password"
-          required
-          autoComplete="current-password"
-          value={password}
-          onChange={(event) => setPassword(event.target.value)}
-          className="field-input"
-          placeholder="••••••••"
-        />
-      </label>
+      <div className="grid gap-1.5 text-sm font-medium text-neutral-900">
+        <label htmlFor="admin-password">Password</label>
+        <div className="relative">
+          <input
+            id="admin-password"
+            type={showPassword ? "text" : "password"}
+            required
+            autoComplete="current-password"
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            className="field-input pr-11"
+            placeholder="••••••••"
+          />
+          <button
+            type="button"
+            onClick={() => setShowPassword((current) => !current)}
+            aria-label={showPassword ? "Sembunyikan password" : "Tampilkan password"}
+            aria-pressed={showPassword}
+            aria-controls="admin-password"
+            className="absolute right-1 top-1/2 grid size-10 -translate-y-1/2 place-items-center rounded-base text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900"
+          >
+            {showPassword ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
+          </button>
+        </div>
+      </div>
       <button type="submit" className="btn btn-primary mt-1 w-full" disabled={submitting}>
         {submitting ? (
           <LoaderCircle size={16} className="animate-spin" aria-hidden="true" />

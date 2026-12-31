@@ -26,7 +26,7 @@ export function AdminHeader({ email }: { email: string }) {
 
   return (
     <header className="sticky top-0 z-40 border-b border-neutral-200 bg-background">
-      <div className="container-page flex min-h-16 flex-wrap items-center justify-between gap-3 py-2">
+      <div className="container-page flex min-h-16 flex-wrap items-center justify-between gap-3 py-2 lg:h-16 lg:flex-nowrap lg:py-0">
         <div className="flex items-center gap-2">
           <Link href="/" className="hidden text-xs text-neutral-500 hover:text-neutral-900 sm:inline">
             ← Situs
@@ -35,7 +35,7 @@ export function AdminHeader({ email }: { email: string }) {
           <Wordmark />
           <span className="badge badge-blue ml-1">Admin</span>
         </div>
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5 lg:flex-nowrap">
           <Link
             href="/admin/templates"
             className={`btn px-3 ${
@@ -54,7 +54,7 @@ export function AdminHeader({ email }: { email: string }) {
             <SlidersHorizontal size={16} aria-hidden="true" />
             Kalibrasi
           </Link>
-          <span className="hidden max-w-[220px] truncate px-2 text-xs text-neutral-500 lg:inline" title={email}>
+          <span className="hidden max-w-[200px] truncate px-2 text-xs text-neutral-500 xl:inline" title={email}>
             {email}
           </span>
           <button type="button" className="btn btn-ghost px-3" onClick={() => void logout()} disabled={loggingOut}>

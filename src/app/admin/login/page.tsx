@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ShieldCheck } from "lucide-react";
 import { Wordmark } from "@/components/wordmark";
@@ -33,7 +34,15 @@ export default async function AdminLoginPage({
       <div className="w-full max-w-md">
         <div className="mb-6 flex items-center justify-between gap-3">
           <Wordmark />
-          <span className="badge">Khusus admin</span>
+          <div className="flex shrink-0 items-center gap-3">
+            <Link
+              href="/"
+              className="shrink-0 whitespace-nowrap text-xs text-neutral-500 hover:text-neutral-900"
+            >
+              ← Web
+            </Link>
+            <span className="badge hidden sm:inline-flex">Khusus admin</span>
+          </div>
         </div>
         <div className="card p-5 shadow-card sm:p-6">
           <span className="grid size-11 place-items-center rounded-base bg-neutral-100 text-neutral-900">
