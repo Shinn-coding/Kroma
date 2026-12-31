@@ -463,9 +463,11 @@ export function AdminTemplatesManager() {
               <div>
                 <h2 className="font-heading text-lg font-semibold text-neutral-900">Daftar template</h2>
                 <p className="text-xs text-neutral-500">
-                  {filtersActive
-                    ? `Menampilkan ${filteredTemplates.length} dari ${templates.length} template`
-                    : `${templates.length} template · ${activeCount} aktif · ${draftCount} draft`}
+                  {loading
+                    ? "Memuat template..."
+                    : filtersActive
+                      ? `Menampilkan ${filteredTemplates.length} dari ${templates.length} template`
+                      : `${templates.length} template · ${activeCount} aktif · ${draftCount} draft`}
                 </p>
               </div>
               <div className="mt-3 flex flex-col gap-2 sm:flex-row">

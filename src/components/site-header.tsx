@@ -77,7 +77,7 @@ export function SiteHeader() {
               aria-current={activeId === item.id ? "location" : undefined}
               className={`rounded-base px-3 py-2 text-sm transition-colors duration-150 ${
                 activeId === item.id
-                  ? "bg-neutral-100 text-neutral-900"
+                  ? "bg-neutral-200 text-neutral-900"
                   : "text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900"
               }`}
             >

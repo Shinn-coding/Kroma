@@ -35,7 +35,7 @@ export function SiteFooter() {
         </div>
       </div>
       <div className="border-t border-neutral-200">
-        <div className="container-page flex flex-col gap-2 py-5 text-xs text-neutral-500 sm:flex-row sm:items-center sm:justify-between">
+        <div className="container-page flex flex-col gap-2 pt-5 pb-20 text-xs text-neutral-500 sm:flex-row sm:items-center sm:justify-between sm:py-5">
           <p>© {new Date().getFullYear()} Kromatik. Gratis, tanpa login</p>
           <p>Hasil solo tersimpan lokal; unggah hanya saat kamu membagikan link privat</p>
         </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useGSAP } from "@gsap/react";
 import gsap from "gsap";
@@ -179,6 +179,11 @@ export function LandingExperience({ templates }: { templates: Template[] }) {
     },
     { scope: rootRef },
   );
+
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => ScrollTrigger.refresh());
+    return () => cancelAnimationFrame(frame);
+  }, [filter, category, visibleCount]);
 
   const goPrev = () => setStep((current) => Math.max(0, current - 1));
   const goNext = () => setStep((current) => Math.min(workflow.length - 1, current + 1));
