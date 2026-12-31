@@ -54,13 +54,19 @@ export class TemplateBuildError extends Error {
   }
 }
 
-const HATCH_SPACING = 24;
-const HATCH_WIDTH = 4;
 const PALETTES = {
-  single: ["#F2F2F2", "#E3E3E3", "#D2D2D2"],
-  a: ["#F7F7F7", "#E9E9E9", "#D6D6D6"],
-  b: ["#EAEAEA", "#D9D9D9", "#C4C4C4"],
+  single: { fill: "#ECECEC", border: "#CFCFCF" },
+  a: { fill: "#F1F1F1", border: "#D6D6D6" },
+  b: { fill: "#E3E3E3", border: "#C6C6C6" },
 } as const;
+
+function hexRgb(value: string): [number, number, number] {
+  return [
+    Number.parseInt(value.slice(1, 3), 16),
+    Number.parseInt(value.slice(3, 5), 16),
+    Number.parseInt(value.slice(5, 7), 16),
+  ];
+}
 
 export async function inspectImage(source: Buffer): Promise<ImageInfo> {
   const metadata = await sharp(source, { limitInputPixels: MAX_INPUT_PIXELS }).metadata();
@@ -362,54 +368,104 @@ async function buildPlaceholderMasks(
   return masks;
 }
 
-async function buildSlotMasks(slots: TemplateSlot[]): Promise<Record<string, Buffer>> {
+async function buildSlotMasks(slots: TemplateSlot[], fallbackRadius = 0): Promise<Record<string, Buffer>> {
   const masks: Record<string, Buffer> = {};
   for (const slot of slots) {
     const width = Math.max(1, Math.round(slot.w));
     const height = Math.max(1, Math.round(slot.h));
-    const radius = Math.min(Math.max(0, slot.radius ?? 0), width / 2, height / 2);
+    const radius = Math.min(
+      Math.max(0, slot.radius ?? fallbackRadius),
+      width / 2,
+      height / 2,
+    );
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="${width}" height="${height}" rx="${radius}" ry="${radius}" fill="#ffffff"/></svg>`;
     masks[slot.id] = await sharp(Buffer.from(svg)).png().toBuffer();
   }
   return masks;
 }
 
-function placeholderSvg(width: number, height: number, palette: readonly string[], clipRadius: number) {
-  const lines: string[] = [];
-  for (let offset = -height; offset < width + height; offset += HATCH_SPACING) {
-    lines.push(`<line x1="${offset}" y1="0" x2="${offset + height}" y2="${height}"/>`);
+async function renderMaskedPlaceholder(
+  maskPng: Buffer,
+  width: number,
+  height: number,
+  fill: string,
+  border: string,
+): Promise<Buffer> {
+  let maskSharp = sharp(maskPng);
+  const meta = await maskSharp.metadata();
+  if (meta.width !== width || meta.height !== height) {
+    maskSharp = maskSharp.resize(width, height, { fit: "fill" });
   }
-  const clipDef =
-    clipRadius > 0
-      ? `<defs><clipPath id="clip"><rect width="${width}" height="${height}" rx="${clipRadius}" ry="${clipRadius}"/></clipPath></defs>`
-      : "";
-  const clipAttr = clipRadius > 0 ? ' clip-path="url(#clip)"' : "";
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">
-    ${clipDef}
-    <g${clipAttr}>
-      <rect width="${width}" height="${height}" fill="${palette[0]}"/>
-      <g stroke="${palette[1]}" stroke-width="${HATCH_WIDTH}">${lines.join("")}</g>
-      <rect x="0.5" y="0.5" width="${Math.max(0, width - 1)}" height="${Math.max(0, height - 1)}" fill="none" stroke="${palette[2]}" stroke-width="1"/>
-    </g>
-  </svg>`;
-}
-
-async function applyAlphaMask(layerPng: Buffer, maskPng: Buffer): Promise<Buffer> {
-  const layer = await sharp(layerPng).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
-  const mask = await sharp(maskPng).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
-  if (layer.info.width !== mask.info.width || layer.info.height !== mask.info.height) {
+  const raw = await maskSharp.ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  if (raw.info.width !== width || raw.info.height !== height) {
     throw new TemplateBuildError("Ukuran layer thumbnail dan mask tidak sama");
   }
-  const output = Buffer.from(layer.data);
-  for (let i = 0; i < layer.info.width * layer.info.height; i += 1) {
-    const offset = i * 4;
-    output[offset + 3] = Math.round((layer.data[offset + 3] * mask.data[offset + 3]) / 255);
+  const [fr, fg, fb] = hexRgb(fill);
+  const [br, bg, bb] = hexRgb(border);
+  const output = Buffer.alloc(width * height * 4);
+  const alphaAt = (x: number, y: number) =>
+    x < 0 || y < 0 || x >= width || y >= height ? 0 : raw.data[(y * width + x) * 4 + 3];
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const i = y * width + x;
+      const offset = i * 4;
+      const maskAlpha = alphaAt(x, y);
+      if (maskAlpha === 0) continue;
+      const eroded = Math.min(
+        maskAlpha,
+        alphaAt(x - 1, y),
+        alphaAt(x + 1, y),
+        alphaAt(x, y - 1),
+        alphaAt(x, y + 1),
+      );
+      const borderAlpha = Math.max(0, maskAlpha - eroded);
+      const baseAlpha = maskAlpha / 255;
+      const ringAlpha = borderAlpha / 255;
+      const outAlpha = ringAlpha + baseAlpha * (1 - ringAlpha);
+      if (outAlpha <= 0) continue;
+      output[offset] = Math.round(
+        (br * ringAlpha + fr * baseAlpha * (1 - ringAlpha)) / outAlpha,
+      );
+      output[offset + 1] = Math.round(
+        (bg * ringAlpha + fg * baseAlpha * (1 - ringAlpha)) / outAlpha,
+      );
+      output[offset + 2] = Math.round(
+        (bb * ringAlpha + fb * baseAlpha * (1 - ringAlpha)) / outAlpha,
+      );
+      output[offset + 3] = Math.round(outAlpha * 255);
+    }
   }
-  return sharp(output, {
-    raw: { width: layer.info.width, height: layer.info.height, channels: 4 },
-  })
-    .png()
-    .toBuffer();
+  return sharp(output, { raw: { width, height, channels: 4 } }).png().toBuffer();
+}
+
+function rotatedPlaceholderSvg(
+  canvasWidth: number,
+  canvasHeight: number,
+  slot: TemplateSlot,
+  fallbackRadius: number,
+  fill: string,
+  border: string,
+): string {
+  const radius = Math.min(
+    Math.max(0, slot.radius ?? fallbackRadius),
+    slot.w / 2,
+    slot.h / 2,
+  );
+  const angle = Number(slot.rotation ?? 0);
+  const cx = slot.x + slot.w / 2;
+  const cy = slot.y + slot.h / 2;
+  const transform = Math.abs(angle) > 0.001 ? ` transform="rotate(${angle} ${cx} ${cy})"` : "";
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${canvasWidth}" height="${canvasHeight}">
+    <defs>
+      <clipPath id="slot">
+        <rect x="${slot.x}" y="${slot.y}" width="${slot.w}" height="${slot.h}" rx="${radius}" ry="${radius}"${transform}/>
+      </clipPath>
+    </defs>
+    <g clip-path="url(#slot)">
+      <rect width="${canvasWidth}" height="${canvasHeight}" fill="${fill}"/>
+      <rect x="${slot.x}" y="${slot.y}" width="${slot.w}" height="${slot.h}" rx="${radius}" ry="${radius}" fill="none" stroke="${border}" stroke-width="2"${transform}/>
+    </g>
+  </svg>`;
 }
 
 export async function buildThumbnailBuffer(
@@ -419,6 +475,8 @@ export async function buildThumbnailBuffer(
     compatibility: TemplateCompatibility;
     slots: TemplateSlot[];
     masks?: Record<string, Buffer>;
+    overlay?: Buffer;
+    preservePhotos?: boolean;
   },
 ): Promise<Buffer> {
   const masks = options.masks ?? {};
@@ -427,47 +485,53 @@ export async function buildThumbnailBuffer(
   const canvasWidth = metadata.width ?? 0;
   const canvasHeight = metadata.height ?? 0;
 
-  for (const slot of options.slots) {
-    const width = Math.round(slot.w);
-    const height = Math.round(slot.h);
-    if (width <= 0 || height <= 0) continue;
+  if (!options.preservePhotos) {
+    for (const slot of options.slots) {
+      const width = Math.round(slot.w);
+      const height = Math.round(slot.h);
+      if (width <= 0 || height <= 0) continue;
 
-    const variant =
-      options.compatibility !== "solo" && (slot.owner === "a" || slot.owner === "b") ? slot.owner : "single";
-    const palette = PALETTES[variant];
-    const mask = masks[slot.id];
-    let layer: Buffer;
-    let left = Math.round(slot.x);
-    let top = Math.round(slot.y);
-
-    if (mask) {
-      const rawLayer = await sharp(Buffer.from(placeholderSvg(width, height, palette, 0))).png().toBuffer();
-      layer = await applyAlphaMask(rawLayer, mask);
-    } else {
-      const base = await sharp(
-        Buffer.from(placeholderSvg(width, height, palette, Math.max(0, options.radius))),
-      )
-        .png()
-        .toBuffer();
-      const angle = Number(slot.rotation ?? 0);
-      if (Math.abs(angle) > 0.001) {
-        layer = await sharp(base)
-          .rotate(angle, { background: { r: 0, g: 0, b: 0, alpha: 0 } })
-          .png()
-          .toBuffer();
-        const rotMeta = await sharp(layer).metadata();
-        const cx = slot.x + slot.w / 2;
-        const cy = slot.y + slot.h / 2;
-        left = Math.round(cx - (rotMeta.width ?? width) / 2);
-        top = Math.round(cy - (rotMeta.height ?? height) / 2);
-      } else {
-        layer = base;
+      const variant =
+        options.compatibility !== "solo" && (slot.owner === "a" || slot.owner === "b")
+          ? slot.owner
+          : "single";
+      const palette = PALETTES[variant];
+      const mask = masks[slot.id];
+      if (mask) {
+        const layer = await renderMaskedPlaceholder(
+          mask,
+          width,
+          height,
+          palette.fill,
+          palette.border,
+        );
+        const left = Math.max(0, Math.min(Math.max(0, canvasWidth - 1), Math.round(slot.x)));
+        const top = Math.max(0, Math.min(Math.max(0, canvasHeight - 1), Math.round(slot.y)));
+        layers.push({ input: layer, left, top });
+        continue;
       }
-    }
 
-    left = Math.max(0, Math.min(Math.max(0, canvasWidth - 1), left));
-    top = Math.max(0, Math.min(Math.max(0, canvasHeight - 1), top));
-    layers.push({ input: layer, left, top });
+      const svg = rotatedPlaceholderSvg(
+        canvasWidth,
+        canvasHeight,
+        slot,
+        options.radius,
+        palette.fill,
+        palette.border,
+      );
+      const layer = await sharp(Buffer.from(svg)).png().toBuffer();
+      layers.push({ input: layer, left: 0, top: 0 });
+    }
+  }
+
+  if (options.overlay) {
+    let overlaySharp = sharp(options.overlay);
+    const overlayMeta = await overlaySharp.metadata();
+    if (overlayMeta.width !== canvasWidth || overlayMeta.height !== canvasHeight) {
+      overlaySharp = overlaySharp.resize(canvasWidth, canvasHeight, { fit: "fill" });
+    }
+    const overlay = await overlaySharp.png().toBuffer();
+    layers.push({ input: overlay, left: 0, top: 0 });
   }
 
   let pipeline = sharp(background);
@@ -502,7 +566,7 @@ export async function buildTemplateAssets(input: BuildTemplateInput): Promise<Bu
       input.nativeHeight,
     );
   } else if (input.maskMode === "slot" && input.slots.length > 0) {
-    masks = await buildSlotMasks(input.slots);
+    masks = await buildSlotMasks(input.slots, input.radius);
   }
 
   const background = await sharp(input.source, { limitInputPixels: MAX_INPUT_PIXELS })
@@ -512,13 +576,15 @@ export async function buildTemplateAssets(input: BuildTemplateInput): Promise<Bu
     .jpeg({ quality: 90, mozjpeg: true })
     .toBuffer();
 
+  const overlay = await transparentOverlay();
   const thumbnail = await buildThumbnailBuffer(background, {
     radius: input.radius,
     compatibility: input.compatibility,
     slots: input.slots,
     masks,
+    overlay,
+    preservePhotos: input.maskMode === "slot",
   });
-  const overlay = await transparentOverlay();
 
   return {
     background,

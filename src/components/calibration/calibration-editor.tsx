@@ -48,6 +48,10 @@ interface DragState {
   startRotation?: number;
 }
 
+function slotRadius(slot: TemplateSlot, templateRadius: number): number {
+  return Math.min(Math.max(0, slot.radius ?? templateRadius), slot.w / 2, slot.h / 2);
+}
+
 const RESIZE_HANDLES: Array<{ key: string; corner: ResizeCorner; position: string }> = [
   {
     key: "top-left",
@@ -589,6 +593,7 @@ export function CalibrationEditor({ initialSlug }: { initialSlug?: string }) {
                         top: `${(slot.y / selectedTemplate.canvasHeight) * 100}%`,
                         width: `${(slot.w / selectedTemplate.canvasWidth) * 100}%`,
                         height: `${(slot.h / selectedTemplate.canvasHeight) * 100}%`,
+                        borderRadius: `${(slotRadius(slot, selectedTemplate.radius) / slot.w) * 100}% / ${(slotRadius(slot, selectedTemplate.radius) / slot.h) * 100}%`,
                         transform: slot.rotation ? `rotate(${slot.rotation}deg)` : undefined,
                       }}
                     >

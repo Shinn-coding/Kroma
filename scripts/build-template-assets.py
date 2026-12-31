@@ -22,7 +22,7 @@ from collections import deque
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageChops, ImageDraw
+from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parent.parent
 CONFIG_FILE = ROOT / "scripts" / "templates.config.json"
@@ -34,12 +34,10 @@ PLACEHOLDER_TOLERANCE = 8
 MIN_PLACEHOLDER_AREA = 20000
 MASK_DILATE_PX = 1
 
-HATCH_SPACING = 24
-HATCH_WIDTH = 4
 PALETTES = {
-    "single": ("#F2F2F2", "#E3E3E3", "#D2D2D2"),
-    "a": ("#F7F7F7", "#E9E9E9", "#D6D6D6"),
-    "b": ("#EAEAEA", "#D9D9D9", "#C4C4C4"),
+    "single": ("#ECECEC", "#CFCFCF"),
+    "a": ("#F1F1F1", "#D6D6D6"),
+    "b": ("#E3E3E3", "#C6C6C6"),
 }
 
 
@@ -196,10 +194,12 @@ def build_placeholder_masks(native: Image.Image, template: dict) -> dict[str, Im
 
 def build_slot_masks(template: dict) -> dict[str, Image.Image]:
     masks: dict[str, Image.Image] = {}
+    fallback_radius = float(template.get("radius", 0) or 0)
     for slot in template.get("slots") or []:
         width = max(1, int(round(float(slot["w"]))))
         height = max(1, int(round(float(slot["h"]))))
-        radius = max(0, int(round(float(slot.get("radius", 0) or 0))))
+        raw_radius = slot.get("radius")
+        radius = max(0, int(round(float(fallback_radius if raw_radius is None else raw_radius))))
         supersample = 3
         big = Image.new("L", (width * supersample, height * supersample), 0)
         draw = ImageDraw.Draw(big)
@@ -222,21 +222,103 @@ def write_mask_png(mask: Image.Image, target: Path) -> None:
     canvas.save(target, optimize=True)
 
 
-def make_placeholder(w: int, h: int, palette: tuple[str, str, str], radius: int) -> Image.Image:
-    layer = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    draw = ImageDraw.Draw(layer)
-    bg, stripe, edge = palette
-    draw.rectangle((0, 0, w, h), fill=rgb_tuple(bg))
-    for offset in range(-h, w + h, HATCH_SPACING):
-        draw.line((offset, 0, offset + h, h), fill=rgb_tuple(stripe), width=HATCH_WIDTH)
-    draw.rectangle((0, 0, w - 1, h - 1), outline=rgb_tuple(edge), width=1)
-    if radius > 0:
-        mask = Image.new("L", (w, h), 0)
-        mask_draw = ImageDraw.Draw(mask)
-        r = max(0, min(radius, w // 2, h // 2))
-        mask_draw.rounded_rectangle((0, 0, w - 1, h - 1), radius=r, fill=255)
-        layer.putalpha(mask)
-    return layer
+def _erode_alpha(alpha: np.ndarray) -> np.ndarray:
+    padded = np.pad(alpha.astype(np.int16), 1, mode="constant", constant_values=0)
+    return np.minimum.reduce(
+        [
+            padded[1:-1, 1:-1],
+            padded[:-2, 1:-1],
+            padded[2:, 1:-1],
+            padded[1:-1, :-2],
+            padded[1:-1, 2:],
+        ]
+    )
+
+
+def _compose_solid_slot(
+    thumb: Image.Image,
+    alpha: np.ndarray,
+    left: int,
+    top: int,
+    fill: str,
+    border: str,
+) -> None:
+    canvas_w, canvas_h = thumb.size
+    h, w = alpha.shape
+    x0 = max(0, left)
+    y0 = max(0, top)
+    x1 = min(canvas_w, left + w)
+    y1 = min(canvas_h, top + h)
+    if x1 <= x0 or y1 <= y0:
+        return
+    region = alpha[y0 - top : y1 - top, x0 - left : x1 - left].astype(np.int16)
+    a = region.astype(np.float32) / 255.0
+    if not np.any(a):
+        return
+    dest = np.array(thumb.crop((x0, y0, x1, y1))).astype(np.float32)
+    fill_rgb = np.array(rgb_tuple(fill), dtype=np.float32)
+    border_rgb = np.array(rgb_tuple(border), dtype=np.float32)
+    out = dest.copy()
+    out[:, :, :3] = fill_rgb[None, None, :] * a[..., None] + dest[:, :, :3] * (1 - a[..., None])
+    out[:, :, 3] = 255.0 * a + dest[:, :, 3] * (1 - a)
+
+    border_alpha = np.clip(region - _erode_alpha(region), 0, 255).astype(np.float32) / 255.0
+    b = border_alpha[..., None]
+    out[:, :, :3] = border_rgb[None, None, :] * b + out[:, :, :3] * (1 - b)
+    thumb.paste(Image.fromarray(np.clip(out, 0, 255).astype(np.uint8), "RGBA"), (x0, y0))
+
+
+def _masked_shape_alpha(mask: Image.Image, width: int, height: int) -> np.ndarray:
+    if mask.size != (width, height):
+        mask = mask.resize((width, height), Image.Resampling.LANCZOS)
+    return np.array(mask.convert("L"), dtype=np.uint8)
+
+
+def _rotated_shape_alpha(
+    slot: dict,
+    canvas_w: int,
+    canvas_h: int,
+    fallback_radius: float,
+) -> tuple[np.ndarray, int, int] | None:
+    w_float = float(slot["w"])
+    h_float = float(slot["h"])
+    width = max(1, int(round(w_float)))
+    height = max(1, int(round(h_float)))
+    if width <= 0 or height <= 0:
+        return None
+    raw_radius = slot.get("radius")
+    radius = max(0.0, float(fallback_radius if raw_radius is None else raw_radius))
+    radius = min(radius, w_float / 2, h_float / 2)
+    supersample = 4
+    local = Image.new("L", (width * supersample, height * supersample), 0)
+    draw = ImageDraw.Draw(local)
+    draw.rounded_rectangle(
+        (0, 0, width * supersample - 1, height * supersample - 1),
+        radius=round(radius * supersample),
+        fill=255,
+    )
+    local = local.resize((width, height), Image.Resampling.LANCZOS)
+    angle = float(slot.get("rotation", 0) or 0)
+    if abs(angle) > 0.001:
+        local = local.rotate(-angle, resample=Image.Resampling.BICUBIC, expand=True)
+    cx = float(slot["x"]) + w_float / 2
+    cy = float(slot["y"]) + h_float / 2
+    left = math.floor(cx - local.width / 2 + 0.5)
+    top = math.floor(cy - local.height / 2 + 0.5)
+    shape = np.zeros((canvas_h, canvas_w), dtype=np.uint8)
+    la = np.array(local, dtype=np.uint8)
+    x0 = max(0, left)
+    y0 = max(0, top)
+    x1 = min(canvas_w, left + local.width)
+    y1 = min(canvas_h, top + local.height)
+    if x1 <= x0 or y1 <= y0:
+        return None
+    shape[y0:y1, x0:x1] = la[y0 - top : y1 - top, x0 - left : x1 - left]
+    ys, xs = np.where(shape > 0)
+    if len(xs) == 0:
+        return None
+    bx0, by0, bx1, by1 = int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1
+    return shape[by0:by1, bx0:bx1], bx0, by0
 
 
 def build_thumbnail(
@@ -244,37 +326,42 @@ def build_thumbnail(
     template: dict,
     compatibility: str,
     masks: dict[str, Image.Image] | None = None,
+    overlay: Image.Image | None = None,
+    preserve_photos: bool = False,
 ) -> Image.Image:
     thumb = background.convert("RGBA")
-    radius = int(template.get("radius", 0))
+    canvas_w, canvas_h = thumb.size
+    radius = float(template.get("radius", 0) or 0)
     masks = masks or {}
-    for slot in template.get("slots") or []:
-        w = int(round(slot["w"]))
-        h = int(round(slot["h"]))
-        if w <= 0 or h <= 0:
-            continue
-        if compatibility != "solo" and slot.get("owner") in ("a", "b"):
-            variant = slot.get("owner")
-        else:
-            variant = "single"
-        palette = PALETTES.get(variant or "single", PALETTES["single"])
-        mask = masks.get(slot["id"])
-        if mask is not None:
-            layer = make_placeholder(w, h, palette, 0)
-            layer.putalpha(ImageChops.multiply(layer.getchannel("A"), mask))
-            thumb.alpha_composite(layer, (round(slot["x"]), round(slot["y"])))
-            continue
-        layer = make_placeholder(w, h, palette, radius)
-        angle = float(slot.get("rotation", 0) or 0)
-        if abs(angle) > 0.001:
-            layer = layer.rotate(-angle, resample=Image.Resampling.BICUBIC, expand=True)
-        cx = slot["x"] + slot["w"] / 2
-        cy = slot["y"] + slot["h"] / 2
-        left = round(cx - layer.width / 2)
-        top = round(cy - layer.height / 2)
-        thumb.alpha_composite(layer, (left, top))
+    if not preserve_photos:
+        for slot in template.get("slots") or []:
+            width = int(round(float(slot["w"])))
+            height = int(round(float(slot["h"])))
+            if width <= 0 or height <= 0:
+                continue
+            if compatibility != "solo" and slot.get("owner") in ("a", "b"):
+                variant = slot.get("owner")
+            else:
+                variant = "single"
+            fill, border = PALETTES.get(variant or "single", PALETTES["single"])
+            mask = masks.get(slot["id"])
+            if mask is not None:
+                alpha = _masked_shape_alpha(mask, width, height)
+                left = max(0, min(canvas_w - 1, math.floor(float(slot["x"]) + 0.5)))
+                top = max(0, min(canvas_h - 1, math.floor(float(slot["y"]) + 0.5)))
+                _compose_solid_slot(thumb, alpha, left, top, fill, border)
+                continue
+            rotated = _rotated_shape_alpha(slot, canvas_w, canvas_h, radius)
+            if rotated is None:
+                continue
+            alpha, left, top = rotated
+            _compose_solid_slot(thumb, alpha, left, top, fill, border)
+    if overlay is not None:
+        over = overlay.convert("RGBA")
+        if over.size != thumb.size:
+            over = over.resize(thumb.size, Image.Resampling.LANCZOS)
+        thumb.alpha_composite(over)
     return thumb.convert("RGB")
-
 
 def collect_assets(config: dict) -> list[dict]:
     by_source = {t["source"]: t for t in config.get("templates", [])}
@@ -363,7 +450,19 @@ def main() -> None:
             with Image.open(background_path) as existing_background:
                 background = existing_background.convert("RGB")
             masks = load_existing_masks(out_dir, slots)
-            thumbnail = build_thumbnail(background, template, template["_folder"], masks)
+            overlay = None
+            overlay_path = out_dir / "overlay.png"
+            if overlay_path.is_file():
+                with Image.open(overlay_path) as existing_overlay:
+                    overlay = existing_overlay.convert("RGBA").copy()
+            thumbnail = build_thumbnail(
+                background,
+                template,
+                template["_folder"],
+                masks,
+                overlay=overlay,
+                preserve_photos=template.get("maskMode") == "slot",
+            )
             thumbnail.save(out_dir / "thumbnail.jpg", quality=90, optimize=True, progressive=True)
             print(f"OK {slug}: thumbnail saja ({len(slots)} slot{', ' + str(len(masks)) + ' mask' if masks else ''})")
             continue
@@ -401,8 +500,15 @@ def main() -> None:
 
         cleaned = clean_source(native, template)
         background = cleaned.resize((canvas_w, canvas_h), Image.Resampling.LANCZOS)
-        thumbnail = build_thumbnail(background, template, template["_folder"], masks)
         overlay = Image.new("RGBA", (1, 1), (0, 0, 0, 0))
+        thumbnail = build_thumbnail(
+            background,
+            template,
+            template["_folder"],
+            masks,
+            overlay=overlay,
+            preserve_photos=mask_mode == "slot",
+        )
 
         background.save(out_dir / "background.jpg", quality=90, optimize=True, progressive=True)
         thumbnail.save(out_dir / "thumbnail.jpg", quality=90, optimize=True, progressive=True)

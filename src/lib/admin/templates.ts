@@ -541,11 +541,19 @@ export async function updateTemplateCalibration(
           // Mask lama tidak terjangkau; thumbnail pakai placeholder kotak.
         }
       }
+      let overlay: Buffer | undefined;
+      try {
+        overlay = await fetchAbsolute(existing.overlay_path, requestOrigin);
+      } catch {
+        overlay = undefined;
+      }
       const thumbnail = await buildThumbnailBuffer(background, {
         radius: input.radius,
         compatibility,
         slots: finalSlots,
         masks,
+        overlay,
+        preservePhotos: existing.mask_mode === "slot",
       });
       await uploadAsset(supabase, `${assetDir}/thumbnail.jpg`, thumbnail, "image/jpeg");
       uploadedPaths.push(`${assetDir}/thumbnail.jpg`);

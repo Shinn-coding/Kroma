@@ -2,6 +2,7 @@ import sharp from "sharp";
 import { describe, expect, it } from "vitest";
 import {
   buildTemplateAssets,
+  buildThumbnailBuffer,
   detectPlaceholderComponents,
   normalizeSourceImage,
   type PlaceholderComponent,
@@ -75,6 +76,49 @@ describe("pipeline aset template (sharp)", () => {
         maskMode: "placeholder",
       }),
     ).rejects.toThrow("Jumlah area placeholder abu-abu");
+  });
+
+
+  it("thumbnail solid memutar slot di koordinat kanvas, menjaga foto sampel, dan menerapkan overlay terakhir", async () => {
+    const background = await sharp({
+      create: { width: 120, height: 120, channels: 3, background: "#000000" },
+    })
+      .png()
+      .toBuffer();
+    const overlaySvg = `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120">
+      <rect x="4" y="4" width="12" height="12" fill="#ff0000"/>
+    </svg>`;
+    const overlay = await sharp(Buffer.from(overlaySvg)).png().toBuffer();
+    const slot = { id: "s1", x: 30, y: 30, w: 60, h: 60, rotation: 45, moment: 0 };
+
+    const withPlaceholder = await buildThumbnailBuffer(background, {
+      radius: 0,
+      compatibility: "solo",
+      slots: [slot],
+      overlay,
+    });
+    const { data, info } = await sharp(withPlaceholder)
+      .removeAlpha()
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+    const px = (x: number, y: number) => {
+      const offset = (y * info.width + x) * info.channels;
+      return [data[offset], data[offset + 1], data[offset + 2]];
+    };
+    expect(px(60, 60).every((value) => Math.abs(value - 236) <= 3)).toBe(true);
+    expect(px(2, 2).every((value) => value <= 4)).toBe(true);
+    expect(px(8, 8)[0]).toBeGreaterThan(220);
+    expect(px(8, 8)[1]).toBeLessThan(30);
+
+    const preserved = await buildThumbnailBuffer(background, {
+      radius: 0,
+      compatibility: "solo",
+      slots: [slot],
+      preservePhotos: true,
+    });
+    const preservedData = await sharp(preserved).removeAlpha().raw().toBuffer();
+    const center = (60 * 120 + 60) * 3;
+    expect(Math.max(...preservedData.subarray(center, center + 3))).toBeLessThanOrEqual(4);
   });
 
   it("normalisasi sumber membatasi ukuran maksimal", async () => {
